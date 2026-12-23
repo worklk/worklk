@@ -1,13 +1,13 @@
 import type { WorkerAccount } from '../types';
 
 export const ASSET_PATHS = {
-  heroWorkLK: '/src/assets/images/hero_worklk_colombo_1797997185853.jpg',
-  workerDriverKasun: '/src/assets/images/worker_driver_kasun_1797997065206.jpg',
-  workerElectricianChaminda: '/src/assets/images/worker_electrician_chaminda_1797997066862.jpg',
-  workerPlumberNimal: '/src/assets/images/worker_plumber_nimal_1797997062385.jpg',
-  workerAcTharindu: '/src/assets/images/worker_ac_tharindu_1797997142377.jpg',
-  workerCleanerDilani: '/src/assets/images/worker_cleaner_dilani_1797997141329.jpg',
-  workerGardenerSunil: '/src/assets/images/worker_gardener_sunil_1797997140212.jpg',
+  heroWorkLK: new URL('../assets/image/hero_worklk_colombo_1797997185853.jpg', import.meta.url).href,
+  workerDriverKasun: new URL('../assets/image/worker_driver_kasun_1797997065206.jpg', import.meta.url).href,
+  workerElectricianChaminda: new URL('../assets/image/worker_electrician_chaminda_1797997066862.jpg', import.meta.url).href,
+  workerPlumberNimal: new URL('../assets/image/worker_plumber_nimal_1797997062385.jpg', import.meta.url).href,
+  workerAcTharindu: new URL('../assets/image/worker_ac_tharindu_1797997142377.jpg', import.meta.url).href,
+  workerCleanerDilani: new URL('../assets/image/worker_cleaner_dilani_1797997141329.jpg', import.meta.url).href,
+  workerGardenerSunil: new URL('../assets/image/worker_gardener_sunil_1797997140212.jpg', import.meta.url).href,
 } as const;
 
 export interface SampleWorkerSeed extends WorkerAccount {
