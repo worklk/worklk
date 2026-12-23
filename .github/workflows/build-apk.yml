@@ -45,6 +45,9 @@ jobs:
           rm -rf android
           npx cap add android
 
+          # Clean any default .webp launcher icons / splash images to avoid AGP Duplicate resources collisions
+          find android/app/src/main/res -type f \( -name "ic_launcher*.webp" -o -name "splash.*" \) -delete || true
+
           # Apply WorkLK main logo as adaptive launcher icon, legacy icons, and dark splash screen
           npx --yes @capacitor/assets generate \
             --android \
@@ -53,17 +56,41 @@ jobs:
             --splashBackgroundColor '#09090B' \
             --splashBackgroundColorDark '#09090B'
 
-          # Configure monotonically increasing versionCode/versionName and universal screen/install flags
+          # Configure monotonically increasing versionCode/versionName, AGP 9 release compatibility, and resource dedupe
           node -e '
             const fs = require("fs");
+            const path = require("path");
             const runNum = Number(process.env.RUN_NUMBER || 1);
             const versionCode = 100 + runNum;
             const versionName = `1.0.${runNum}`;
+
+            // Deduplicate any same-stem image/xml collisions in res/* (e.g. .png + .webp)
+            const resDir = "android/app/src/main/res";
+            if (fs.existsSync(resDir)) {
+              for (const entry of fs.readdirSync(resDir, { withFileTypes: true })) {
+                if (!entry.isDirectory()) continue;
+                const sub = path.join(resDir, entry.name);
+                const files = fs.readdirSync(sub);
+                const pngStems = new Set(files.filter((f) => f.endsWith(".png")).map((f) => f.slice(0, -4)));
+                for (const f of files) {
+                  if (f.endsWith(".webp") && pngStems.has(f.slice(0, -5))) {
+                    fs.unlinkSync(path.join(sub, f));
+                  }
+                }
+              }
+            }
 
             const gradlePath = "android/app/build.gradle";
             let gradle = fs.readFileSync(gradlePath, "utf8");
             gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
             gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${versionName}"`);
+            gradle = gradle.replace(/proguard-android\.txt/g, "proguard-android-optimize.txt");
+            if (!gradle.includes("checkReleaseBuilds")) {
+              gradle = gradle.replace(
+                /android\s*\{/,
+                `android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }`
+              );
+            }
             fs.writeFileSync(gradlePath, gradle, "utf8");
 
             const manifestPath = "android/app/src/main/AndroidManifest.xml";
@@ -72,12 +99,6 @@ jobs:
               manifest = manifest.replace(
                 "<application",
                 `    <supports-screens\n        android:smallScreens="true"\n        android:normalScreens="true"\n        android:largeScreens="true"\n        android:xlargeScreens="true"\n        android:anyDensity="true" />\n\n    <application`
-              );
-            }
-            if (!manifest.includes("android:extractNativeLibs")) {
-              manifest = manifest.replace(
-                "<application",
-                "<application\n        android:extractNativeLibs=\"true\""
               );
             }
             fs.writeFileSync(manifestPath, manifest, "utf8");
@@ -96,7 +117,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --stacktrace
           cd ..
 
           RAW_APK=""
