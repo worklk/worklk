@@ -29,7 +29,7 @@ export const SERVICE_CATEGORIES: ServiceCategoryMeta[] = [
     defaultRateUnit: 'day',
     defaultRateLkr: 2800,
     jobPlaceholder: 'Personal driver for your vehicle',
-    bioPlaceholder: 'e.g. Experienced with hybrid sedans, KDH vans, and airport transfers',
+    bioPlaceholder: 'e.g. Experienced driving cars, vans, airport transfers, and outstation trips',
   },
   {
     id: 'electricians',
@@ -463,14 +463,41 @@ export const DISTRICT_CITY_SUGGESTIONS: Record<
 };
 
 export const VEHICLE_CATEGORIES: VehicleCategory[] = [
-  'Sedan',
-  'SUV',
-  'Hybrid',
-  'Van / KDH',
-  'Double Cab',
-  'Luxury Car',
-  'Mini Bus',
+  'Car',
+  'Van',
+  'Bus',
+  'Three-Wheel',
+  'Truck',
+  'Motorbike',
+  'Heavy Vehicle',
 ];
+
+const LEGACY_VEHICLE_MAP: Record<string, VehicleCategory> = {
+  Sedan: 'Car',
+  SUV: 'Car',
+  Hybrid: 'Car',
+  'Luxury Car': 'Car',
+  'Van / KDH': 'Van',
+  'Double Cab': 'Truck',
+  'Mini Bus': 'Bus',
+};
+
+const VALID_VEHICLE_SET = new Set<string>(VEHICLE_CATEGORIES);
+
+/** Maps any stored or legacy vehicle names cleanly into the standard vehicle categories */
+export function normalizeVehicleCategories(raw: unknown): VehicleCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<VehicleCategory>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    if (VALID_VEHICLE_SET.has(item)) {
+      unique.add(item as VehicleCategory);
+    } else if (LEGACY_VEHICLE_MAP[item]) {
+      unique.add(LEGACY_VEHICLE_MAP[item]);
+    }
+  }
+  return Array.from(unique);
+}
 
 /**
  * Schema length constants synchronized verbatim with firebase-blueprint.json & firestore.rules.

@@ -62,13 +62,13 @@ export type DistrictFilter = 'All' | SriLankaDistrict;
 export type CityAreaFilter = DistrictFilter;
 
 export type VehicleCategory =
-  | 'Sedan'
-  | 'SUV'
-  | 'Hybrid'
-  | 'Van / KDH'
-  | 'Double Cab'
-  | 'Luxury Car'
-  | 'Mini Bus';
+  | 'Car'
+  | 'Van'
+  | 'Bus'
+  | 'Three-Wheel'
+  | 'Truck'
+  | 'Motorbike'
+  | 'Heavy Vehicle';
 
 export type Transmission = 'Auto' | 'Manual';
 

@@ -1,10 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { ShieldCheck } from 'lucide-react';
-import { auth, googleProvider, isAdminEmail } from './firebase';
+import { auth, googleProvider, isAdminEmail, WEB_OAUTH_CLIENT_ID } from './firebase';
+import { mapGoogleAuthError, signInWithGoogleHybrid, signOutHybrid } from './utils/nativeAuth';
 import {
   adminFetchAllWorkers,
-  adminSeedSampleWorkers,
   adminUpdateWorkerStatusDoc,
   createCustomerAccount,
   createServiceRequestDoc,
@@ -201,23 +201,20 @@ export default function App() {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithGoogleHybrid(auth, googleProvider, WEB_OAUTH_CLIENT_ID);
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError(null);
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('Popup was blocked by your browser. Please allow popups and try again.');
-      } else {
-        setAuthError('Could not sign in with Google. Please try again.');
+      const mapped = mapGoogleAuthError(err);
+      if (mapped !== null) {
+        console.error('Google Sign-In error:', err);
       }
+      setAuthError(mapped);
     } finally {
       setAuthBusy(false);
     }
   }, []);
 
   const handleLogOut = useCallback(async () => {
-    await signOut(auth);
+    await signOutHybrid(auth);
   }, []);
 
   // --- POST-GOOGLE PROFILE CREATION HANDLERS ---
@@ -391,6 +388,7 @@ export default function App() {
         district: SriLankaDistrict;
         city: string;
         postalCode: string;
+        skills?: Transmission[];
         vehicleTypes: VehicleCategory[];
         rateAmount: number;
         rateUnit: RateUnit;
@@ -438,13 +436,8 @@ export default function App() {
     [],
   );
 
-  const handleAdminSeedSamples = useCallback(async () => {
-    await adminSeedSampleWorkers();
-    await loadAdminWorkers();
-  }, [loadAdminWorkers]);
-
   // --- LOADING GATE ---
-  const splash = <Splash text="Loading WorkLK..." />;
+  const splash = <Splash text="Loading..." />;
   if (!authReady || profileLoading) return splash;
 
   // --- DIRECT ADMIN PANEL ROUTE ---
@@ -456,7 +449,6 @@ export default function App() {
           workers={adminWorkers}
           loading={adminLoading}
           onRefreshWorkers={loadAdminWorkers}
-          onSeedSampleWorkers={handleAdminSeedSamples}
           onUpdateWorkerStatus={handleAdminUpdateStatus}
           onLogOut={handleLogOut}
         />
@@ -511,7 +503,7 @@ export default function App() {
 
   // --- WORKER EXPERIENCE ---
   if (!ownWorker) {
-    return <Splash text="Loading your WorkLK worker profile..." onLogOut={handleLogOut} />;
+    return <Splash text="Loading your profile..." onLogOut={handleLogOut} />;
   }
 
   return (

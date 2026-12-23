@@ -24,36 +24,84 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Cache Android debug keystore (keeps SHA-1 stable across debug builds)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: worklk-android-debug-keystore-v1
+
       - name: Install dependencies & Build Web App
         run: |
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Setup Capacitor & Android
+      - name: Setup Capacitor Android & Sync Native Google Sign-In
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          cat <<EOF > capacitor.config.json
-          {
-            "appId": "com.worklk.mobile",
-            "appName": "WorkLK",
-            "webDir": "dist",
-            "server": {
-              "url": "https://worklk.pages.dev",
-              "cleartext": true
-            }
-          }
-          EOF
+          CAP_MAJOR=$(node -p "require('./package.json').dependencies['@capacitor/core'].replace(/[^0-9.]/g, '').split('.')[0]")
+          echo "Using Capacitor major version: ${CAP_MAJOR}"
+          npm install --no-save --legacy-peer-deps "@capacitor/cli@^${CAP_MAJOR}.0.0" "@capacitor/android@^${CAP_MAJOR}.0.0"
+          rm -rf android
           npx cap add android
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build Android APK
+        id: build_apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Building signed Release APK using repository keystore secret..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > worklk-release.keystore
+            ./gradlew assembleRelease \
+              -Pandroid.injected.signing.store.file="$(pwd)/worklk-release.keystore" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            echo "Building Debug APK (native in-app Google Sign-In enabled)..."
+            ./gradlew assembleDebug
+            APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Print APK Signing Fingerprints for Firebase Console
+        run: |
+          APK_PATH="${{ steps.build_apk.outputs.apk_path }}"
+          CERT_INFO=$(keytool -printcert -jarfile "$APK_PATH")
+          SHA1=$(echo "$CERT_INFO" | grep -m1 "SHA1:" | awk '{print $2}')
+          SHA256=$(echo "$CERT_INFO" | grep -m1 "SHA256:" | awk '{print $2}')
+
+          echo "Package Name: com.worklk.mobile"
+          echo "APK Path: $APK_PATH"
+          echo "SHA-1: $SHA1"
+          echo "SHA-256: $SHA256"
+
+          {
+            echo "## WorkLK Android APK — Native Google Sign-In Setup"
+            echo ""
+            echo "| Setting | Value |"
+            echo "| --- | --- |"
+            echo "| **Package Name** | \`com.worklk.mobile\` |"
+            echo "| **Firebase Project** | \`gen-lang-client-0716573655\` |"
+            echo "| **SHA-1 Fingerprint** | \`${SHA1}\` |"
+            echo "| **SHA-256 Fingerprint** | \`${SHA256}\` |"
+            echo ""
+            echo "### One-time step so in-app Google Sign-In works on Android:"
+            echo "1. Open **Firebase Console** -> Project **gen-lang-client-0716573655** -> **Project Settings** -> **Your apps** -> **Add app (Android)** with package name \`com.worklk.mobile\` (if not added yet)."
+            echo "2. Under that Android app, click **Add fingerprint** and paste the **SHA-1** above (and optionally **SHA-256**)."
+            echo "3. Wait 1-2 minutes, then tap **Continue with Google** inside the APK — Android's native account sheet will appear right inside the app (no browser redirect)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: WorkLK-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.build_apk.outputs.apk_path }}

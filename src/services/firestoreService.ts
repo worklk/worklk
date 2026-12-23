@@ -37,6 +37,7 @@ import {
   deriveWorkerCode,
   formatPhoneDisplay,
   isValidWorkerCode,
+  normalizeVehicleCategories,
 } from '../utils/matching';
 import { SAMPLE_VERIFIED_WORKERS, createId } from '../utils/storage';
 
@@ -127,9 +128,7 @@ function mapWorkerListingDoc(
     city: String(data.city || ''),
     experienceYears: typeof data.experienceYears === 'number' ? data.experienceYears : 1,
     skills: category === 'drivers' ? (rawSkills.length > 0 ? rawSkills : ['Auto']) : [],
-    vehicleTypes: Array.isArray(data.vehicleTypes)
-      ? (data.vehicleTypes as VehicleCategory[])
-      : [],
+    vehicleTypes: category === 'drivers' ? normalizeVehicleCategories(data.vehicleTypes) : [],
     rateAmount: typeof data.rateLkr === 'number' ? data.rateLkr : 2000,
     rateUnit: fromFirestoreRateUnit(data.rateUnit),
     bio: String(data.bio || ''),
@@ -557,6 +556,7 @@ export async function updateWorkerProfileDocs(
     district: SriLankaDistrict;
     city: string;
     postalCode: string;
+    skills?: Transmission[];
     vehicleTypes: VehicleCategory[];
     rateAmount: number;
     rateUnit: RateUnit;
@@ -568,14 +568,18 @@ export async function updateWorkerProfileDocs(
   const safeRate = Math.min(100000, Math.max(200, Math.round(updates.rateAmount)));
   try {
     const batch = writeBatch(db);
-    batch.update(doc(db, 'workers', workerId), {
+    const workerUpdatePayload: Record<string, unknown> = {
       district: updates.district,
       city: cleanCity,
       vehicleTypes: updates.vehicleTypes,
       rateLkr: safeRate,
       rateUnit: toFirestoreRateUnit(updates.rateUnit),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (updates.skills !== undefined) {
+      workerUpdatePayload.transmissions = updates.skills;
+    }
+    batch.update(doc(db, 'workers', workerId), workerUpdatePayload);
     batch.update(doc(db, 'workers', workerId, 'private', 'verification'), {
       address: cleanAddress,
       postalCode: updates.postalCode.trim(),

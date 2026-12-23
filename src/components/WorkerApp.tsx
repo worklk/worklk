@@ -23,6 +23,7 @@ import type {
   RateUnit,
   ServiceRequest,
   SriLankaDistrict,
+  Transmission,
   VehicleCategory,
   WorkerAccount,
 } from '../types';
@@ -35,7 +36,6 @@ import {
   buildTelUrl,
   buildWhatsAppUrl,
   formatShortMessageTime,
-  formatTransmissionLabel,
   formatWorkerCategoryBadge,
   formatWorkerRate,
   getCategoryMeta,
@@ -75,6 +75,7 @@ interface WorkerAppProps {
       district: SriLankaDistrict;
       city: string;
       postalCode: string;
+      skills?: Transmission[];
       vehicleTypes: VehicleCategory[];
       rateAmount: number;
       rateUnit: RateUnit;
@@ -104,6 +105,7 @@ export function WorkerApp({
   const [editDistrict, setEditDistrict] = useState<SriLankaDistrict>(worker.district);
   const [editCity, setEditCity] = useState<string>(worker.city);
   const [editPostal, setEditPostal] = useState<string>(worker.postalCode || '');
+  const [editSkills, setEditSkills] = useState<Transmission[]>(worker.skills);
   const [editVehicles, setEditVehicles] = useState<VehicleCategory[]>(worker.vehicleTypes);
   const [editRate, setEditRate] = useState<string>(String(worker.rateAmount));
   const [editUnit, setEditUnit] = useState<RateUnit>(worker.rateUnit);
@@ -446,6 +448,13 @@ export function WorkerApp({
     setSaveError(null);
   };
 
+  const toggleEditSkill = (skill: Transmission) => {
+    setEditSkills((prev) =>
+      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill],
+    );
+    setSaveError(null);
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingProfile) return;
@@ -463,8 +472,12 @@ export function WorkerApp({
       setSaveError(postalErr);
       return;
     }
+    if (isDriver && editSkills.length === 0) {
+      setSaveError('Select Manual, Auto, or both transmission options.');
+      return;
+    }
     if (isDriver && editVehicles.length === 0) {
-      setSaveError('Select at least one vehicle type you can drive.');
+      setSaveError('Select at least one vehicle category you can drive.');
       return;
     }
     const rateNum = Number(editRate);
@@ -481,11 +494,12 @@ export function WorkerApp({
         district: editDistrict,
         city: editCity.trim(),
         postalCode: editPostal.trim(),
+        skills: isDriver ? editSkills : [],
         vehicleTypes: isDriver ? editVehicles : [],
         rateAmount: Math.round(rateNum),
         rateUnit: editUnit,
       });
-      setSaveMessage('Profile updated and synced.');
+      setSaveMessage('Profile updated.');
       setTimeout(() => setSaveMessage(null), 2500);
     } catch {
       setSaveError('Could not save profile changes. Please try again.');
@@ -604,8 +618,8 @@ export function WorkerApp({
             <div className="py-14 px-5 text-center rounded-2xl bg-[#141417] border border-white/[0.08] space-y-2">
               <p className="text-sm font-semibold text-white">No incoming job requests yet</p>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Keep your availability switch ON so customers in {worker.city}, {worker.district}{' '}
-                can request your {categoryMeta.label.toLowerCase()} service directly.
+                Stay available to receive job requests from customers in {worker.city},{' '}
+                {worker.district}.
               </p>
             </div>
           ) : (
@@ -908,7 +922,7 @@ export function WorkerApp({
                 htmlFor="wrk-edit-district"
                 className="block text-xs font-medium text-zinc-400 mb-1.5"
               >
-                District (All 25 Sri Lanka Districts)
+                District
               </label>
               <select
                 id="wrk-edit-district"
@@ -987,29 +1001,71 @@ export function WorkerApp({
             </div>
 
             {isDriver && (
-              <div>
-                <span className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Vehicles You Can Drive ({formatTransmissionLabel(worker.skills)})
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {VEHICLE_CATEGORIES.map((vehicle) => {
-                    const active = editVehicles.includes(vehicle);
-                    return (
-                      <button
-                        key={vehicle}
-                        type="button"
-                        onClick={() => toggleEditVehicle(vehicle)}
-                        aria-pressed={active}
-                        className={`btn-luxury min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold transition-colors ${
-                          active
-                            ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
-                            : 'bg-[#0D0D10] border-white/[0.08] text-zinc-400'
-                        }`}
-                      >
-                        {vehicle}
-                      </button>
-                    );
-                  })}
+              <div className="space-y-3.5">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-medium text-zinc-400">
+                      Transmission (Manual / Auto)
+                    </span>
+                    <span className="text-[11px] text-zinc-500">Select one or both</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['Manual', 'Auto'] as Transmission[]).map((skill) => {
+                      const active = editSkills.includes(skill);
+                      return (
+                        <label
+                          key={skill}
+                          className={`btn-luxury min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
+                              : 'bg-[#0D0D10] border-white/[0.08] text-zinc-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => toggleEditSkill(skill)}
+                            className="h-4 w-4 accent-[#E5B869] rounded shrink-0"
+                          />
+                          <span>{skill}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-medium text-zinc-400">
+                      Vehicle Categories You Can Drive
+                    </span>
+                    <span className="text-[11px] text-zinc-500 tabular-nums">
+                      {editVehicles.length} selected
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {VEHICLE_CATEGORIES.map((vehicle) => {
+                      const active = editVehicles.includes(vehicle);
+                      return (
+                        <label
+                          key={vehicle}
+                          className={`btn-luxury min-h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
+                              : 'bg-[#0D0D10] border-white/[0.08] text-zinc-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => toggleEditVehicle(vehicle)}
+                            className="h-4 w-4 accent-[#E5B869] rounded shrink-0"
+                          />
+                          <span>{vehicle}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

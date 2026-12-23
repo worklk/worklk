@@ -22,6 +22,8 @@ void testConnection();
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+export const WEB_OAUTH_CLIENT_ID = firebaseConfig.oAuthClientId;
+
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'rmcreation32@gmail.com';
 
 export function isAdminEmail(email?: string | null): boolean {

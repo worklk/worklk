@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   BadgeCheck,
   Briefcase,
-  Check,
   ChevronRight,
   FileText,
   Hash,
@@ -144,8 +143,8 @@ export function AuthFlow({
   const [wrkCity, setWrkCity] = useState('');
   const [wrkPostal, setWrkPostal] = useState('');
   const [wrkExp, setWrkExp] = useState('5');
-  const [wrkSkills, setWrkSkills] = useState<Transmission[]>(['Auto']);
-  const [wrkVehicles, setWrkVehicles] = useState<VehicleCategory[]>(['Sedan', 'Hybrid']);
+  const [wrkSkills, setWrkSkills] = useState<Transmission[]>(['Manual', 'Auto']);
+  const [wrkVehicles, setWrkVehicles] = useState<VehicleCategory[]>(['Car']);
   const [wrkRate, setWrkRate] = useState('2000');
   const [wrkRateUnit, setWrkRateUnit] = useState<RateUnit>('visit');
   const [wrkBio, setWrkBio] = useState('');
@@ -530,7 +529,7 @@ export function AuthFlow({
                 </span>
               </div>
               <span className="text-[11px] font-medium tracking-wide text-zinc-300/90">
-                All 25 Districts · Sri Lanka
+                Sri Lanka
               </span>
             </div>
 
@@ -578,8 +577,7 @@ export function AuthFlow({
             <PWAInstallButton variant="row" />
 
             <p className="text-[11px] text-center text-zinc-500 leading-relaxed px-2">
-              Sign in with Google, enter your Sri Lankan address, and choose whether you need a
-              service or offer one.
+              Sign in with Google to hire verified workers or offer your services.
             </p>
 
             <div className="pt-1 text-center">
@@ -815,7 +813,7 @@ export function AuthFlow({
                 htmlFor="cust-district"
                 className="block text-xs font-medium text-zinc-400 mb-1.5"
               >
-                District (All 25 Sri Lanka Districts)
+                District
               </label>
               <select
                 id="cust-district"
@@ -970,7 +968,7 @@ export function AuthFlow({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-400">
-                Select Service Category ({SERVICE_CATEGORIES.length})
+                Service Category
               </span>
               <span className="text-[11px] font-semibold text-[#E5B869] truncate">
                 {selectedCategoryMeta.shortLabel}
@@ -1093,7 +1091,7 @@ export function AuthFlow({
               htmlFor="wrk-district"
               className="block text-xs font-medium text-zinc-400 mb-1.5"
             >
-              District (All 25 Sri Lanka Districts)
+              District
             </label>
             <select
               id="wrk-district"
@@ -1240,31 +1238,36 @@ export function AuthFlow({
             </div>
           </div>
 
-          {/* Driver-only Transmission & Vehicle Selectors */}
+          {/* Driver-only Transmission & Vehicle Category Checkboxes */}
           {isDriverCategory && (
             <>
               <div>
-                <span className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Transmission Skills
-                </span>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-zinc-400">
+                    Transmission (Manual / Auto)
+                  </span>
+                  <span className="text-[11px] text-zinc-500">Select one or both</span>
+                </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  {(['Auto', 'Manual'] as Transmission[]).map((skill) => {
+                  {(['Manual', 'Auto'] as Transmission[]).map((skill) => {
                     const active = wrkSkills.includes(skill);
                     return (
-                      <button
+                      <label
                         key={skill}
-                        type="button"
-                        onClick={() => toggleSkill(skill)}
-                        aria-pressed={active}
-                        className={`btn-luxury min-h-[46px] rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
+                        className={`btn-luxury min-h-[48px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
                           active
                             ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
-                            : 'bg-[#141417] border-white/[0.08] text-zinc-400'
+                            : 'bg-[#141417] border-white/[0.08] text-zinc-300 hover:border-white/[0.16]'
                         }`}
                       >
-                        {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                        <input
+                          type="checkbox"
+                          checked={active}
+                          onChange={() => toggleSkill(skill)}
+                          className="h-4 w-4 accent-[#E5B869] rounded shrink-0"
+                        />
                         <span>{skill}</span>
-                      </button>
+                      </label>
                     );
                   })}
                 </div>
@@ -1273,30 +1276,32 @@ export function AuthFlow({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-medium text-zinc-400">
-                    Vehicles You Can Drive
+                    Vehicle Categories You Can Drive
                   </span>
                   <span className="text-[11px] text-zinc-500 tabular-nums">
                     {wrkVehicles.length} selected
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {VEHICLE_CATEGORIES.map((vehicle) => {
                     const active = wrkVehicles.includes(vehicle);
                     return (
-                      <button
+                      <label
                         key={vehicle}
-                        type="button"
-                        onClick={() => toggleVehicle(vehicle)}
-                        aria-pressed={active}
-                        className={`btn-luxury min-h-[38px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                        className={`btn-luxury min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
                           active
                             ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
-                            : 'bg-[#141417] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                            : 'bg-[#141417] border-white/[0.08] text-zinc-300 hover:border-white/[0.16]'
                         }`}
                       >
-                        {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                        <input
+                          type="checkbox"
+                          checked={active}
+                          onChange={() => toggleVehicle(vehicle)}
+                          className="h-4 w-4 accent-[#E5B869] rounded shrink-0"
+                        />
                         <span>{vehicle}</span>
-                      </button>
+                      </label>
                     );
                   })}
                 </div>

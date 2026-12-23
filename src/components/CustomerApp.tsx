@@ -930,7 +930,7 @@ export function CustomerApp({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search trade, name, city, or Worker ID (WLK-)..."
+              placeholder="Search workers, trades, cities, or ID..."
               aria-label="Search verified workers"
               className="w-full h-[44px] pl-10 pr-4 rounded-xl bg-[#141417] border border-white/[0.08] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B869]"
             />
@@ -1000,7 +1000,7 @@ export function CustomerApp({
                 className="w-full h-[40px] pl-8 pr-3 rounded-xl bg-[#141417] border border-white/[0.08] text-xs font-medium text-white focus:outline-none focus:border-[#E5B869]"
               >
                 <option value="All" className="bg-[#141417] text-white">
-                  All 25 Districts
+                  All Districts
                 </option>
                 {SRI_LANKA_PROVINCE_GROUPS.map((group) => (
                   <optgroup
@@ -1242,8 +1242,8 @@ export function CustomerApp({
 
                     {req.status === 'pending' && (
                       <p className="text-[11px] text-zinc-500">
-                        Waiting for {req.workerName.split(' ')[0]} to accept and unlock phone
-                        contact. You can message them above anytime.
+                        Waiting for {req.workerName.split(' ')[0]} to accept. You can message them
+                        anytime.
                       </p>
                     )}
                   </article>
@@ -1350,14 +1350,14 @@ export function CustomerApp({
               <p className="text-xs text-zinc-400 mt-0.5">Customer Account</p>
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 mt-1">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Google Verified
+                Verified Account
               </span>
             </div>
           </div>
 
           <div className="rounded-2xl bg-[#141417] border border-white/[0.08] p-4 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-500 shrink-0">Google Email</span>
+              <span className="text-zinc-500 shrink-0">Email</span>
               <span className="text-zinc-200 truncate">{customer.email}</span>
             </div>
             <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">

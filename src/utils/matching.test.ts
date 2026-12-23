@@ -15,6 +15,7 @@ import {
   formatWorkerCategoryBadge,
   formatWorkerRate,
   isValidWorkerCode,
+  normalizeVehicleCategories,
   validateAddress,
   validateMessageText,
   validatePostalCode,
@@ -107,6 +108,19 @@ test('WorkLK supports all 25 categories, 9 provinces / 25 districts with city su
   assert.equal(SRI_LANKA_PROVINCE_GROUPS.length, 9);
   assert.equal(SRI_LANKA_DISTRICTS.length, 25);
   assert.equal(VEHICLE_CATEGORIES.length, 7);
+  assert.deepEqual(VEHICLE_CATEGORIES, [
+    'Car',
+    'Van',
+    'Bus',
+    'Three-Wheel',
+    'Truck',
+    'Motorbike',
+    'Heavy Vehicle',
+  ]);
+  assert.deepEqual(
+    normalizeVehicleCategories(['Sedan', 'Hybrid', 'Van / KDH', 'Mini Bus', 'Three-Wheel']),
+    ['Car', 'Van', 'Bus', 'Three-Wheel'],
+  );
 
   for (const dist of SRI_LANKA_DISTRICTS) {
     assert.ok(

@@ -148,7 +148,10 @@ service cloud.firestore {
         (data.category != 'drivers' || data.transmissions.size() >= 1) &&
         data.vehicleTypes is list &&
         data.vehicleTypes.size() <= 7 &&
-        data.vehicleTypes.hasOnly(['Sedan', 'SUV', 'Hybrid', 'Van / KDH', 'Double Cab', 'Luxury Car', 'Mini Bus']) &&
+        data.vehicleTypes.hasOnly([
+          'Car', 'Van', 'Bus', 'Three-Wheel', 'Truck', 'Motorbike', 'Heavy Vehicle',
+          'Sedan', 'SUV', 'Hybrid', 'Van / KDH', 'Double Cab', 'Luxury Car', 'Mini Bus'
+        ]) &&
         data.experienceYears is number &&
         data.experienceYears >= 1 &&
         data.experienceYears <= 50 &&

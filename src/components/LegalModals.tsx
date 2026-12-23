@@ -119,14 +119,14 @@ export function AboutTermsSheet({ open, onClose }: AboutTermsSheetProps) {
             <p className="text-xs font-semibold text-[#E5B869]">About WorkLK</p>
             <p className="text-xs text-zinc-300 leading-relaxed">
               WorkLK connects customers across all 25 districts of Sri Lanka directly with
-              ID-verified independent workers — including personal drivers, electricians, plumbers,
-              AC &amp; appliance technicians, carpenters, cleaners, and gardeners. WorkLK acts
-              strictly as a connection platform: all job arrangements, document checks, and LKR
-              payments take place directly between Customer and Worker.
+              ID-verified independent workers across 25 service categories — from drivers,
+              electricians, plumbers, and AC technicians to masons, painters, solar &amp; CCTV
+              installers, cleaners, and more. All job arrangements and LKR payments take place
+              directly between Customer and Worker.
             </p>
             <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-500">
               <span>Coverage</span>
-              <span className="text-zinc-300 font-medium">8 Categories · All 25 Districts</span>
+              <span className="text-zinc-300 font-medium">25 Categories · All 25 Districts</span>
             </div>
           </div>
 

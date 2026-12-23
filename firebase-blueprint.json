@@ -157,7 +157,7 @@
         },
         "vehicleTypes": {
           "type": "array",
-          "description": "0 to 7 Sri Lankan vehicle categories (used for drivers)"
+          "description": "0 to 7 Sri Lankan vehicle categories (Car, Van, Bus, Three-Wheel, Truck, Motorbike, Heavy Vehicle)"
         },
         "experienceYears": {
           "type": "number"

@@ -18,18 +18,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    let readable = 'Something went wrong while loading WorkLK.';
+    let readable = 'Something went wrong. Please check your connection and try again.';
     try {
       const parsed = JSON.parse(error.message) as { error?: string };
       if (parsed?.error) {
         readable = parsed.error.includes('Quota exceeded')
-          ? 'Daily database quota exceeded. Please try again tomorrow.'
-          : 'A permission or network error occurred while syncing your account.';
+          ? 'Service is temporarily busy. Please try again in a moment.'
+          : 'We could not load your data right now. Please try again.';
       }
     } catch {
-      if (error.message && error.message.length < 180) {
-        readable = error.message;
-      }
+      // Keep calm, user-friendly fallback without exposing internal stack/exception strings
     }
     return { hasError: true, message: readable };
   }
@@ -47,7 +45,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <AlertTriangle className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="space-y-1.5 max-w-[290px]">
-              <h1 className="font-display text-xl font-bold text-white">Unable to Continue</h1>
+              <h1 className="font-display text-xl font-bold text-white">Something Went Wrong</h1>
               <p className="text-xs text-zinc-400 leading-relaxed">{this.state.message}</p>
             </div>
             <button
@@ -56,7 +54,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className="btn-luxury btn-luxury-gold min-h-[48px] px-6 rounded-2xl bg-[#E5B869] hover:bg-[#ECC67F] text-sm font-bold text-[#09090B] inline-flex items-center gap-2"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Reload WorkLK</span>
+              <span>Try Again</span>
             </button>
           </div>
         </MobileFrame>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { isNativeApp } from '../utils/nativeAuth';
 
 interface PWAInstallButtonProps {
   variant?: 'row' | 'icon';
@@ -10,7 +11,7 @@ export function PWAInstallButton({ variant = 'row' }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
-  if (isInstalled) {
+  if (isInstalled || isNativeApp()) {
     return null;
   }
 
@@ -124,10 +125,10 @@ export function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
-      className="shrink-0 px-4 py-2 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-center gap-2 text-[11px] font-semibold text-amber-300 z-40"
+      className="shrink-0 px-4 py-1.5 bg-[#18181D] border-b border-white/[0.08] flex items-center justify-center gap-2 text-[11px] font-medium text-zinc-300 z-40"
     >
-      <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>Offline Mode — Reconnect for live WorkLK updates</span>
+      <WifiOff className="h-3.5 w-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+      <span>No connection</span>
     </div>
   );
 }

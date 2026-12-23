@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   Check,
-  Database,
   Eye,
   FileText,
   LogOut,
@@ -38,7 +37,6 @@ interface AdminAppProps {
   workers: WorkerAccount[];
   loading: boolean;
   onRefreshWorkers: () => Promise<void>;
-  onSeedSampleWorkers: () => Promise<void>;
   onUpdateWorkerStatus: (workerId: string, status: VerificationStatus) => Promise<void>;
   onLogOut: () => Promise<void>;
 }
@@ -48,7 +46,6 @@ export function AdminApp({
   workers,
   loading,
   onRefreshWorkers,
-  onSeedSampleWorkers,
   onUpdateWorkerStatus,
   onLogOut,
 }: AdminAppProps) {
@@ -58,7 +55,6 @@ export function AdminApp({
   const [searchQuery, setSearchQuery] = useState('');
   const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
   const [showAboutTerms, setShowAboutTerms] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -101,15 +97,6 @@ export function AdminApp({
       await onUpdateWorkerStatus(workerId, status);
     } finally {
       setBusyId(null);
-    }
-  };
-
-  const handleSeedSamples = async () => {
-    setSeeding(true);
-    try {
-      await onSeedSampleWorkers();
-    } finally {
-      setSeeding(false);
     }
   };
 
@@ -547,21 +534,6 @@ export function AdminApp({
             })}
           </div>
         )}
-
-        {/* Sync Sample Workers Utility */}
-        <div className="pt-2">
-          <button
-            type="button"
-            disabled={seeding}
-            onClick={() => void handleSeedSamples()}
-            className="btn-luxury w-full min-h-[44px] rounded-xl bg-[#141417] hover:bg-[#1B1B20] border border-white/[0.08] text-xs font-semibold text-zinc-400 hover:text-zinc-200 flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            <Database className="h-3.5 w-3.5 text-[#E5B869]" aria-hidden="true" />
-            <span>
-              {seeding ? 'Syncing 6 Sample Workers...' : 'Sync 6 Sample Sri Lankan Workers'}
-            </span>
-          </button>
-        </div>
       </div>
     </MobileFrame>
   );
