@@ -24,7 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Cache Android debug keystore (keeps SHA-1 stable across debug builds)
+      - name: Cache Android keystore (keeps SHA-1 stable across builds)
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
@@ -35,16 +35,58 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Setup Capacitor Android & Sync Native Google Sign-In
+      - name: Setup Capacitor Android, App Logo & Universal Compatibility
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           CAP_MAJOR=$(node -p "require('./package.json').dependencies['@capacitor/core'].replace(/[^0-9.]/g, '').split('.')[0]")
           echo "Using Capacitor major version: ${CAP_MAJOR}"
           npm install --no-save --legacy-peer-deps "@capacitor/cli@^${CAP_MAJOR}.0.0" "@capacitor/android@^${CAP_MAJOR}.0.0"
           rm -rf android
           npx cap add android
+
+          # Apply WorkLK main logo as adaptive launcher icon, legacy icons, and dark splash screen
+          npx --yes @capacitor/assets generate \
+            --android \
+            --iconBackgroundColor '#09090B' \
+            --iconBackgroundColorDark '#09090B' \
+            --splashBackgroundColor '#09090B' \
+            --splashBackgroundColorDark '#09090B'
+
+          # Configure monotonically increasing versionCode/versionName and universal screen/install flags
+          node -e '
+            const fs = require("fs");
+            const runNum = Number(process.env.RUN_NUMBER || 1);
+            const versionCode = 100 + runNum;
+            const versionName = `1.0.${runNum}`;
+
+            const gradlePath = "android/app/build.gradle";
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+            gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${versionName}"`);
+            fs.writeFileSync(gradlePath, gradle, "utf8");
+
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let manifest = fs.readFileSync(manifestPath, "utf8");
+            if (!manifest.includes("<supports-screens")) {
+              manifest = manifest.replace(
+                "<application",
+                `    <supports-screens\n        android:smallScreens="true"\n        android:normalScreens="true"\n        android:largeScreens="true"\n        android:xlargeScreens="true"\n        android:anyDensity="true" />\n\n    <application`
+              );
+            }
+            if (!manifest.includes("android:extractNativeLibs")) {
+              manifest = manifest.replace(
+                "<application",
+                "<application\n        android:extractNativeLibs=\"true\""
+              );
+            }
+            fs.writeFileSync(manifestPath, manifest, "utf8");
+            console.log(`Configured Android build: versionCode=${versionCode}, versionName=${versionName}`);
+          '
+
           npx cap sync android
 
-      - name: Build Android APK
+      - name: Build, Align & Sign Universal Release APK
         id: build_apk
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -54,29 +96,76 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
+          ./gradlew assembleRelease
+          cd ..
 
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "Building signed Release APK using repository keystore secret..."
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > worklk-release.keystore
-            ./gradlew assembleRelease \
-              -Pandroid.injected.signing.store.file="$(pwd)/worklk-release.keystore" \
-              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
-            APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          RAW_APK=""
+          if [ -f "android/app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
+            RAW_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          elif [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            RAW_APK="android/app/build/outputs/apk/release/app-release.apk"
           else
-            echo "Building Debug APK (native in-app Google Sign-In enabled)..."
-            ./gradlew assembleDebug
-            APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+            echo "ERROR: Could not locate release APK output"
+            exit 1
           fi
 
-          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS_DIR=$(ls -1d "$SDK_DIR"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          mkdir -p apk-output
+          ALIGNED_APK="apk-output/WorkLK-aligned.apk"
+          FINAL_APK="apk-output/WorkLK.apk"
+
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Signing universal Release APK with repository keystore secret..."
+            KS_FILE="$(pwd)/worklk-release.keystore"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS_FILE"
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_ALIAS="$ANDROID_KEY_ALIAS"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+          else
+            echo "Signing universal Release APK with cached stable keystore..."
+            mkdir -p "$HOME/.android"
+            KS_FILE="$HOME/.android/debug.keystore"
+            if [ ! -f "$KS_FILE" ]; then
+              keytool -genkeypair -v \
+                -keystore "$KS_FILE" \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            KS_PASS="android"
+            KEY_ALIAS="androiddebugkey"
+            KEY_PASS="android"
+          fi
+
+          "$APKSIGNER" sign \
+            --ks "$KS_FILE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+
+          rm -f "$ALIGNED_APK" worklk-release.keystore
+
+          echo "Verifying APK signature for all Android versions (v1 + v2 + v3)..."
+          "$APKSIGNER" verify --verbose --print-certs "$FINAL_APK"
+
+          echo "apk_path=$FINAL_APK" >> "$GITHUB_OUTPUT"
 
       - name: Print APK Signing Fingerprints for Firebase Console
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           APK_PATH="${{ steps.build_apk.outputs.apk_path }}"
           SHA1=""
@@ -87,7 +176,6 @@ jobs:
 
           if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
             CERT_INFO=$("$APKSIGNER" verify --print-certs "$APK_PATH" 2>&1 || true)
-            echo "$CERT_INFO"
             RAW_SHA1=$(echo "$CERT_INFO" | grep -m1 "SHA-1 digest:" | awk '{print $NF}' | tr -d '\r')
             RAW_SHA256=$(echo "$CERT_INFO" | grep -m1 "SHA-256 digest:" | awk '{print $NF}' | tr -d '\r')
             if [ -n "$RAW_SHA1" ]; then
@@ -98,37 +186,22 @@ jobs:
             fi
           fi
 
-          if [ -z "$SHA1" ]; then
-            if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -f "android/worklk-release.keystore" ]; then
-              KS_INFO=$(keytool -list -v -keystore "android/worklk-release.keystore" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>&1 || true)
-            elif [ -f "$HOME/.android/debug.keystore" ]; then
-              KS_INFO=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android 2>&1 || true)
-            else
-              KS_INFO=""
-            fi
-            SHA1=$(echo "$KS_INFO" | grep -m1 "SHA1:" | awk '{print $2}' | tr -d '\r')
-            SHA256=$(echo "$KS_INFO" | grep -m1 "SHA256:" | awk '{print $2}' | tr -d '\r')
-          fi
-
           echo "Package Name: com.worklk.mobile"
           echo "APK Path: $APK_PATH"
           echo "SHA-1: $SHA1"
           echo "SHA-256: $SHA256"
 
           {
-            echo "## WorkLK Android APK — Native Google Sign-In Setup"
+            echo "## WorkLK Android APK — Ready to Install"
             echo ""
             echo "| Setting | Value |"
             echo "| --- | --- |"
+            echo "| **APK File** | \`WorkLK.apk\` (Universal Release · v1/v2/v3 Signed) |"
             echo "| **Package Name** | \`com.worklk.mobile\` |"
+            echo "| **Version** | \`1.0.${GITHUB_RUN_NUMBER}\` (code \`$((100 + GITHUB_RUN_NUMBER))\`) |"
             echo "| **Firebase Project** | \`gen-lang-client-0716573655\` |"
             echo "| **SHA-1 Fingerprint** | \`${SHA1}\` |"
             echo "| **SHA-256 Fingerprint** | \`${SHA256}\` |"
-            echo ""
-            echo "### One-time step so in-app Google Sign-In works on Android:"
-            echo "1. Open **Firebase Console** -> Project **gen-lang-client-0716573655** -> **Project Settings** -> **Your apps** -> **Add app (Android)** with package name \`com.worklk.mobile\` (if not added yet)."
-            echo "2. Under that Android app, click **Add fingerprint** and paste the **SHA-1** above (and optionally **SHA-256**)."
-            echo "3. Wait 1-2 minutes, then tap **Continue with Google** inside the APK — Android's native account sheet will appear right inside the app (no browser redirect)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK

@@ -2,8 +2,18 @@
   "appId": "com.worklk.mobile",
   "appName": "WorkLK",
   "webDir": "dist",
+  "backgroundColor": "#09090B",
+  "android": {
+    "backgroundColor": "#09090B"
+  },
   "server": {
-    "androidScheme": "https"
+    "url": "https://worklk.pages.dev",
+    "androidScheme": "https",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "worklk.pages.dev",
+      "*.worklk.pages.dev"
+    ]
   },
   "plugins": {
     "SocialLogin": {
