@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "dev.pages.worklk.twa",
+        "sha256_cert_fingerprints": ["DC:33:9B:06:86:A1:D3:3E:5D:AB:EB:04:05:55:2B:AD:A3:DF:AC:EE:60:E3:77:D0:5B:2A:77:33:46:79:9C:4B"]
+      }
+    }]
