@@ -2,7 +2,7 @@
   "entities": {
     "UserAccount": {
       "title": "UserAccount",
-      "description": "Private WorkLK user account tied to a verified Google Sign-In UID (Customer or Worker).",
+      "description": "Private WorkLK user account tied to a verified Google Sign-In UID (Customer or Worker), including residential street address.",
       "type": "object",
       "properties": {
         "uid": {
@@ -30,6 +30,11 @@
           "type": "string",
           "minLength": 9,
           "maxLength": 24
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
         },
         "district": {
           "type": "string",
@@ -70,6 +75,7 @@
         "name",
         "email",
         "phone",
+        "address",
         "district",
         "city",
         "postalCode",
@@ -81,7 +87,7 @@
     },
     "WorkerListing": {
       "title": "WorkerListing",
-      "description": "Publicly discoverable multi-service worker listing (strictly excludes PII such as phone, email, postal code, NIC, license, and certificate photos).",
+      "description": "Publicly discoverable multi-service worker listing with unique Worker ID (strictly excludes PII such as phone, email, street address, postal code, NIC, license, and certificate photos).",
       "type": "object",
       "properties": {
         "uid": {
@@ -89,6 +95,12 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^WLK-[A-Z0-9]{6}$"
         },
         "name": {
           "type": "string",
@@ -107,8 +119,25 @@
             "plumbers",
             "ac_appliance",
             "carpenters_masons",
+            "masons_tilers",
+            "painters",
+            "welders_metal",
+            "aluminum_glass",
+            "roofing_ceiling",
+            "mechanics_auto",
+            "cctv_security",
+            "solar_power",
+            "it_computer",
             "home_cleaning",
             "gardening_outdoor",
+            "pest_control",
+            "movers_delivery",
+            "cooks_catering",
+            "caregivers_nannies",
+            "tutors_education",
+            "beauty_grooming",
+            "tailors_laundry",
+            "photography_events",
             "other_technicians"
           ]
         },
@@ -173,6 +202,7 @@
       },
       "required": [
         "uid",
+        "workerCode",
         "name",
         "photoUrl",
         "category",
@@ -195,7 +225,7 @@
     },
     "WorkerPrivateVerification": {
       "title": "WorkerPrivateVerification",
-      "description": "Isolated PII & Sri Lankan NIC, Driving License (for Drivers), and optional Work Certificate verification document readable only by the worker or Admin.",
+      "description": "Isolated PII (email, phone, street address, postal code) & Sri Lankan NIC, Driving License (for Drivers), and optional Work Certificate verification document readable only by the worker or Admin.",
       "type": "object",
       "properties": {
         "uid": {
@@ -214,6 +244,11 @@
           "type": "string",
           "minLength": 9,
           "maxLength": 24
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
         },
         "postalCode": {
           "type": "string",
@@ -259,6 +294,7 @@
         "uid",
         "email",
         "phone",
+        "address",
         "postalCode",
         "nicFrontImage",
         "nicBackImage",
@@ -296,6 +332,12 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "workerCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^WLK-[A-Z0-9]{6}$"
+        },
         "workerName": {
           "type": "string",
           "minLength": 2,
@@ -309,8 +351,25 @@
             "plumbers",
             "ac_appliance",
             "carpenters_masons",
+            "masons_tilers",
+            "painters",
+            "welders_metal",
+            "aluminum_glass",
+            "roofing_ceiling",
+            "mechanics_auto",
+            "cctv_security",
+            "solar_power",
+            "it_computer",
             "home_cleaning",
             "gardening_outdoor",
+            "pest_control",
+            "movers_delivery",
+            "cooks_catering",
+            "caregivers_nannies",
+            "tutors_education",
+            "beauty_grooming",
+            "tailors_laundry",
+            "photography_events",
             "other_technicians"
           ]
         },
@@ -340,7 +399,7 @@
         "locationArea": {
           "type": "string",
           "minLength": 2,
-          "maxLength": 120
+          "maxLength": 160
         },
         "transmission": {
           "type": "string",
@@ -372,6 +431,7 @@
         "customerName",
         "customerPhone",
         "workerId",
+        "workerCode",
         "workerName",
         "workerCategory",
         "workerPhotoUrl",
@@ -387,6 +447,156 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ChatConversation": {
+      "title": "ChatConversation",
+      "description": "Direct private chat thread between a verified Customer and an approved Worker.",
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "customerPhotoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^WLK-[A-Z0-9]{6}$"
+        },
+        "workerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "workerCategory": {
+          "type": "string",
+          "enum": [
+            "drivers",
+            "electricians",
+            "plumbers",
+            "ac_appliance",
+            "carpenters_masons",
+            "masons_tilers",
+            "painters",
+            "welders_metal",
+            "aluminum_glass",
+            "roofing_ceiling",
+            "mechanics_auto",
+            "cctv_security",
+            "solar_power",
+            "it_computer",
+            "home_cleaning",
+            "gardening_outdoor",
+            "pest_control",
+            "movers_delivery",
+            "cooks_catering",
+            "caregivers_nannies",
+            "tutors_education",
+            "beauty_grooming",
+            "tailors_laundry",
+            "photography_events",
+            "other_technicians"
+          ]
+        },
+        "workerPhotoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "lastMessageSenderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "conversationId",
+        "customerId",
+        "customerName",
+        "customerPhotoUrl",
+        "workerId",
+        "workerCode",
+        "workerName",
+        "workerCategory",
+        "workerPhotoUrl",
+        "lastMessageText",
+        "lastMessageSenderId",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable message inside a Customer <-> Worker conversation.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["customer", "worker"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderId", "senderRole", "senderName", "text", "createdAt"]
     },
     "AdminRecord": {
       "title": "AdminRecord",
@@ -410,19 +620,27 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserAccount" },
-      "description": "Private Google-authenticated user profile (Customer or Worker) containing PII."
+      "description": "Private Google-authenticated user profile (Customer or Worker) containing PII including residential address."
     },
     "/workers/{workerId}": {
       "schema": { "$ref": "#/entities/WorkerListing" },
-      "description": "Public verified multi-service worker listing (excludes phone, email, postal code, NIC, license, and certificate photos)."
+      "description": "Public verified multi-service worker listing with unique Worker ID (excludes phone, email, street address, postal code, NIC, license, and certificate photos)."
     },
     "/workers/{workerId}/private/{docId}": {
       "schema": { "$ref": "#/entities/WorkerPrivateVerification" },
-      "description": "Worker PII and NIC / Driving License / Work Certificate photos, accessible only to the worker and Admin."
+      "description": "Worker PII (including residential address) and NIC / Driving License / Work Certificate photos, accessible only to the worker and Admin."
     },
     "/serviceRequests/{requestId}": {
       "schema": { "$ref": "#/entities/ServiceRequest" },
       "description": "Private service requests between a Customer and an approved Worker."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ChatConversation" },
+      "description": "Private Customer <-> Worker conversation thread metadata."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable real-time chat messages strictly gated by parent conversation participation."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

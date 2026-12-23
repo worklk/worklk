@@ -11,15 +11,18 @@ import {
   createWorkerAccount,
   getUserAccount,
   respondToServiceRequestDoc,
+  sendChatMessageDoc,
   subscribeApprovedWorkers,
   subscribeCustomerRequests,
   subscribeOwnWorkerAccount,
+  subscribeUserConversations,
   subscribeWorkerRequests,
   toggleWorkerAvailabilityDoc,
   updateWorkerProfileDocs,
   type StoredUserRecord,
 } from './services/firestoreService';
 import type {
+  ChatConversation,
   CustomerAccount,
   GoogleIdentity,
   RateUnit,
@@ -34,20 +37,33 @@ import type {
 import { AuthFlow } from './components/AuthFlow';
 import { MobileFrame } from './components/MobileFrame';
 
-const CustomerApp = lazy(() => import('./components/CustomerApp').then((m) => ({ default: m.CustomerApp })));
-const WorkerApp = lazy(() => import('./components/WorkerApp').then((m) => ({ default: m.WorkerApp })));
-const AdminApp = lazy(() => import('./components/AdminApp').then((m) => ({ default: m.AdminApp })));
+const CustomerApp = lazy(() =>
+  import('./components/CustomerApp').then((m) => ({ default: m.CustomerApp })),
+);
+const WorkerApp = lazy(() =>
+  import('./components/WorkerApp').then((m) => ({ default: m.WorkerApp })),
+);
+const AdminApp = lazy(() =>
+  import('./components/AdminApp').then((m) => ({ default: m.AdminApp })),
+);
 
 function Splash({ text, onLogOut }: { text: string; onLogOut?: () => void }) {
   return (
     <MobileFrame>
-      <div role="status" className="min-h-full flex flex-col items-center justify-center gap-4 px-6">
+      <div
+        role="status"
+        className="min-h-full flex flex-col items-center justify-center gap-4 px-6"
+      >
         <div className="h-14 w-14 rounded-2xl bg-[#141417] border border-[#E5B869]/35 flex items-center justify-center animate-pulse">
           <ShieldCheck className="h-6 w-6 text-[#E5B869]" aria-hidden="true" />
         </div>
         <p className="text-sm text-zinc-400">{text}</p>
         {onLogOut && (
-          <button type="button" onClick={onLogOut} className="min-h-11 px-4 text-sm text-[#E5B869] underline">
+          <button
+            type="button"
+            onClick={onLogOut}
+            className="min-h-11 px-4 text-sm text-[#E5B869] underline"
+          >
             Sign out
           </button>
         )}
@@ -69,6 +85,7 @@ export default function App() {
   const [approvedWorkers, setApprovedWorkers] = useState<WorkerAccount[]>([]);
   const [ownWorker, setOwnWorker] = useState<WorkerAccount | null>(null);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [conversations, setConversations] = useState<ChatConversation[]>([]);
 
   // Admin Panel state (automatically routed when verified admin email signs in)
   const [adminWorkers, setAdminWorkers] = useState<WorkerAccount[]>([]);
@@ -89,6 +106,7 @@ export default function App() {
         setOwnWorker(null);
         setApprovedWorkers([]);
         setRequests([]);
+        setConversations([]);
         setAdminWorkers([]);
         setProfileLoading(false);
         setAuthReady(true);
@@ -104,7 +122,6 @@ export default function App() {
       setGoogleUser(identity);
       setAuthError(null);
 
-      // If signed-in Google email is the designated Admin, skip onboarding and open Admin Panel directly
       if (isAdminEmail(fbUser.email)) {
         setUserRecord(null);
         setProfileLoading(false);
@@ -112,7 +129,6 @@ export default function App() {
         return;
       }
 
-      // Otherwise load WorkLK profile record for this Google UID
       setProfileLoading(true);
       try {
         const record = await getUserAccount(fbUser.uid);
@@ -132,31 +148,35 @@ export default function App() {
   const role = userRecord?.role ?? null;
   const userIsAdmin = isAdminEmail(googleUser?.email);
 
-  // 2. Customer live subscriptions (only active when authReady && Customer role)
+  // 2. Customer live subscriptions
   useEffect(() => {
     if (!authReady || !uid || userIsAdmin || role !== 'customer') return;
 
     const unsubWorkers = subscribeApprovedWorkers(setApprovedWorkers, setFatalError);
     const unsubRequests = subscribeCustomerRequests(uid, setRequests, setFatalError);
+    const unsubConvos = subscribeUserConversations(uid, 'customer', setConversations, setFatalError);
     return () => {
       unsubWorkers();
       unsubRequests();
+      unsubConvos();
     };
   }, [authReady, uid, userIsAdmin, role]);
 
-  // 3. Worker live subscriptions (only active when authReady && Worker role)
+  // 3. Worker live subscriptions
   useEffect(() => {
     if (!authReady || !uid || userIsAdmin || role !== 'worker') return;
 
     const unsubOwn = subscribeOwnWorkerAccount(uid, setOwnWorker, setFatalError);
     const unsubRequests = subscribeWorkerRequests(uid, setRequests, setFatalError);
+    const unsubConvos = subscribeUserConversations(uid, 'worker', setConversations, setFatalError);
     return () => {
       unsubOwn();
       unsubRequests();
+      unsubConvos();
     };
   }, [authReady, uid, userIsAdmin, role]);
 
-  // 4. Admin Panel worker loading (automatic when admin email signs in)
+  // 4. Admin Panel worker loading
   const loadAdminWorkers = useCallback(async () => {
     if (!userIsAdmin) return;
     setAdminLoading(true);
@@ -205,6 +225,7 @@ export default function App() {
     async (params: {
       name: string;
       phone: string;
+      address: string;
       district: SriLankaDistrict;
       city: string;
       postalCode: string;
@@ -218,6 +239,7 @@ export default function App() {
           name: created.name,
           email: created.email,
           phone: created.phone,
+          address: created.address,
           district: created.district,
           city: created.city,
           postalCode: created.postalCode,
@@ -237,6 +259,7 @@ export default function App() {
     async (params: {
       name: string;
       phone: string;
+      address: string;
       category: ServiceCategory;
       district: SriLankaDistrict;
       city: string;
@@ -263,6 +286,7 @@ export default function App() {
           name: created.name,
           email: googleUser.email,
           phone: created.phone || params.phone,
+          address: created.address || params.address,
           district: created.district,
           city: created.city,
           postalCode: created.postalCode || params.postalCode,
@@ -296,6 +320,7 @@ export default function App() {
         name: userRecord.name,
         phone: userRecord.phone,
         photoUrl: userRecord.photoUrl,
+        address: userRecord.address,
         district: userRecord.district,
         city: userRecord.city,
         postalCode: userRecord.postalCode,
@@ -310,6 +335,34 @@ export default function App() {
         transmission: params.transmission,
         jobDescription: params.jobDescription,
         note: params.note,
+      });
+    },
+    [userRecord],
+  );
+
+  const handleCustomerSendMessage = useCallback(
+    async (params: {
+      workerId: string;
+      workerCode: string;
+      workerName: string;
+      workerCategory: ServiceCategory;
+      workerPhotoUrl: string;
+      text: string;
+    }) => {
+      if (!userRecord || userRecord.role !== 'customer') return;
+      await sendChatMessageDoc({
+        customerId: userRecord.uid,
+        customerName: userRecord.name,
+        customerPhotoUrl: userRecord.photoUrl,
+        workerId: params.workerId,
+        workerCode: params.workerCode,
+        workerName: params.workerName,
+        workerCategory: params.workerCategory,
+        workerPhotoUrl: params.workerPhotoUrl,
+        senderId: userRecord.uid,
+        senderRole: 'customer',
+        senderName: userRecord.name,
+        text: params.text,
       });
     },
     [userRecord],
@@ -334,6 +387,7 @@ export default function App() {
     async (
       workerId: string,
       updates: {
+        address: string;
         district: SriLankaDistrict;
         city: string;
         postalCode: string;
@@ -345,6 +399,32 @@ export default function App() {
       await updateWorkerProfileDocs(workerId, updates);
     },
     [],
+  );
+
+  const handleWorkerSendMessage = useCallback(
+    async (params: {
+      customerId: string;
+      customerName: string;
+      customerPhotoUrl: string;
+      text: string;
+    }) => {
+      if (!ownWorker) return;
+      await sendChatMessageDoc({
+        customerId: params.customerId,
+        customerName: params.customerName,
+        customerPhotoUrl: params.customerPhotoUrl,
+        workerId: ownWorker.id,
+        workerCode: ownWorker.workerCode,
+        workerName: ownWorker.name,
+        workerCategory: ownWorker.category,
+        workerPhotoUrl: ownWorker.photoUrl,
+        senderId: ownWorker.id,
+        senderRole: 'worker',
+        senderName: ownWorker.name,
+        text: params.text,
+      });
+    },
+    [ownWorker],
   );
 
   // --- ADMIN ACTIONS ---
@@ -367,19 +447,19 @@ export default function App() {
   const splash = <Splash text="Loading WorkLK..." />;
   if (!authReady || profileLoading) return splash;
 
-  // --- DIRECT ADMIN PANEL ROUTE (AUTO-ROUTED BY VERIFIED ADMIN EMAIL ONLY) ---
+  // --- DIRECT ADMIN PANEL ROUTE ---
   if (googleUser && userIsAdmin) {
     return (
       <Suspense fallback={splash}>
-      <AdminApp
-        adminEmail={googleUser.email}
-        workers={adminWorkers}
-        loading={adminLoading}
-        onRefreshWorkers={loadAdminWorkers}
-        onSeedSampleWorkers={handleAdminSeedSamples}
-        onUpdateWorkerStatus={handleAdminUpdateStatus}
-        onLogOut={handleLogOut}
-      />
+        <AdminApp
+          adminEmail={googleUser.email}
+          workers={adminWorkers}
+          loading={adminLoading}
+          onRefreshWorkers={loadAdminWorkers}
+          onSeedSampleWorkers={handleAdminSeedSamples}
+          onUpdateWorkerStatus={handleAdminUpdateStatus}
+          onLogOut={handleLogOut}
+        />
       </Suspense>
     );
   }
@@ -399,7 +479,7 @@ export default function App() {
     );
   }
 
-  // --- CUSTOMER EXPERIENCE ("I Need a Service") ---
+  // --- CUSTOMER EXPERIENCE ---
   if (userRecord.role === 'customer') {
     const customerAccount: CustomerAccount = {
       id: userRecord.uid,
@@ -407,6 +487,7 @@ export default function App() {
       name: userRecord.name,
       phone: userRecord.phone,
       photoUrl: userRecord.photoUrl,
+      address: userRecord.address,
       district: userRecord.district,
       city: userRecord.city,
       postalCode: userRecord.postalCode,
@@ -415,33 +496,36 @@ export default function App() {
 
     return (
       <Suspense fallback={splash}>
-      <CustomerApp
-        customer={customerAccount}
-        workers={approvedWorkers}
-        requests={requests}
-        onSendServiceRequest={handleSendServiceRequest}
-        onLogOut={handleLogOut}
-      />
+        <CustomerApp
+          customer={customerAccount}
+          workers={approvedWorkers}
+          requests={requests}
+          conversations={conversations}
+          onSendServiceRequest={handleSendServiceRequest}
+          onSendMessage={handleCustomerSendMessage}
+          onLogOut={handleLogOut}
+        />
       </Suspense>
     );
   }
 
-  // --- WORKER EXPERIENCE ("I am a Worker") ---
+  // --- WORKER EXPERIENCE ---
   if (!ownWorker) {
-    // Sign-out stays available so a missing profile can't trap the user here
     return <Splash text="Loading your WorkLK worker profile..." onLogOut={handleLogOut} />;
   }
 
   return (
     <Suspense fallback={splash}>
-    <WorkerApp
-      worker={ownWorker}
-      requests={requests}
-      onToggleAvailability={handleToggleAvailability}
-      onRespondRequest={handleRespondRequest}
-      onUpdateWorkerProfile={handleUpdateWorkerProfile}
-      onLogOut={handleLogOut}
-    />
+      <WorkerApp
+        worker={ownWorker}
+        requests={requests}
+        conversations={conversations}
+        onToggleAvailability={handleToggleAvailability}
+        onRespondRequest={handleRespondRequest}
+        onUpdateWorkerProfile={handleUpdateWorkerProfile}
+        onSendMessage={handleWorkerSendMessage}
+        onLogOut={handleLogOut}
+      />
     </Suspense>
   );
 }

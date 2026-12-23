@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   FileText,
+  Hash,
   LogOut,
   Search,
   ShieldCheck,
@@ -24,10 +25,11 @@ import {
   DISTRICT_CITY_SUGGESTIONS,
   SCHEMA_LIMITS,
   SERVICE_CATEGORIES,
-  SRI_LANKA_DISTRICTS,
+  SRI_LANKA_PROVINCE_GROUPS,
   VEHICLE_CATEGORIES,
   formatPhoneDisplay,
   getCategoryMeta,
+  validateAddress,
   validatePostalCode,
   validateSriLankaPhone,
 } from '../utils/matching';
@@ -52,6 +54,7 @@ interface AuthFlowProps {
   onRegisterCustomer: (params: {
     name: string;
     phone: string;
+    address: string;
     district: SriLankaDistrict;
     city: string;
     postalCode: string;
@@ -59,6 +62,7 @@ interface AuthFlowProps {
   onRegisterWorker: (params: {
     name: string;
     phone: string;
+    address: string;
     category: ServiceCategory;
     district: SriLankaDistrict;
     city: string;
@@ -125,6 +129,7 @@ export function AuthFlow({
   // Customer registration fields (filled AFTER Google Sign-In)
   const [custName, setCustName] = useState('');
   const [custPhone, setCustPhone] = useState('');
+  const [custAddress, setCustAddress] = useState('');
   const [custDistrict, setCustDistrict] = useState<SriLankaDistrict>('Colombo');
   const [custCity, setCustCity] = useState('');
   const [custPostal, setCustPostal] = useState('');
@@ -132,7 +137,9 @@ export function AuthFlow({
   // Worker registration fields (filled AFTER Google Sign-In)
   const [wrkName, setWrkName] = useState('');
   const [wrkPhone, setWrkPhone] = useState('');
+  const [wrkAddress, setWrkAddress] = useState('');
   const [wrkCategory, setWrkCategory] = useState<ServiceCategory>('electricians');
+  const [categoryQuery, setCategoryQuery] = useState('');
   const [wrkDistrict, setWrkDistrict] = useState<SriLankaDistrict>('Colombo');
   const [wrkCity, setWrkCity] = useState('');
   const [wrkPostal, setWrkPostal] = useState('');
@@ -167,6 +174,17 @@ export function AuthFlow({
   const wrkCitySuggestions = DISTRICT_CITY_SUGGESTIONS[wrkDistrict] ?? [];
   const isDriverCategory = wrkCategory === 'drivers';
   const selectedCategoryMeta = getCategoryMeta(wrkCategory);
+
+  const filteredCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    if (!q) return SERVICE_CATEGORIES;
+    return SERVICE_CATEGORIES.filter(
+      (cat) =>
+        cat.label.toLowerCase().includes(q) ||
+        cat.shortLabel.toLowerCase().includes(q) ||
+        cat.badgeLabel.toLowerCase().includes(q),
+    );
+  }, [categoryQuery]);
 
   const goTo = (next: OnboardingView) => {
     setError(null);
@@ -240,6 +258,11 @@ export function AuthFlow({
       setError(phoneErr);
       return;
     }
+    const addrErr = validateAddress(custAddress);
+    if (addrErr) {
+      setError(addrErr);
+      return;
+    }
     if (custCity.trim().length < SCHEMA_LIMITS.CITY_MIN) {
       setError('Enter your city or town.');
       return;
@@ -260,6 +283,7 @@ export function AuthFlow({
       const errMsg = await onRegisterCustomer({
         name: custName.trim(),
         phone: formatPhoneDisplay(custPhone),
+        address: custAddress.trim(),
         district: custDistrict,
         city: custCity.trim(),
         postalCode: custPostal.trim(),
@@ -280,6 +304,11 @@ export function AuthFlow({
     const phoneErr = validateSriLankaPhone(wrkPhone);
     if (phoneErr) {
       setError(phoneErr);
+      return;
+    }
+    const addrErr = validateAddress(wrkAddress);
+    if (addrErr) {
+      setError(addrErr);
       return;
     }
     if (wrkCity.trim().length < SCHEMA_LIMITS.CITY_MIN) {
@@ -328,6 +357,7 @@ export function AuthFlow({
       const errMsg = await onRegisterWorker({
         name: wrkName.trim(),
         phone: formatPhoneDisplay(wrkPhone),
+        address: wrkAddress.trim(),
         category: wrkCategory,
         district: wrkDistrict,
         city: wrkCity.trim(),
@@ -500,7 +530,7 @@ export function AuthFlow({
                 </span>
               </div>
               <span className="text-[11px] font-medium tracking-wide text-zinc-300/90">
-                Sri Lanka
+                All 25 Districts · Sri Lanka
               </span>
             </div>
 
@@ -510,14 +540,14 @@ export function AuthFlow({
               style={{ animationDelay: '70ms' }}
             >
               <p className="text-xs font-semibold tracking-wider uppercase text-[#E5B869] drop-shadow-[0_1px_8px_rgba(0,0,0,0.95)]">
-                ID-Verified Workers · Direct Hire
+                ID-Verified Workers · Direct Messaging &amp; Hire
               </p>
               <h1 className="font-display text-[30px] leading-[1.12] font-extrabold text-white tracking-tight">
                 Trusted workers for every home &amp; journey.
               </h1>
-              <p className="text-sm text-zinc-300 leading-relaxed max-w-[330px]">
-                Connect directly with verified drivers, electricians, plumbers, AC technicians,
-                cleaners, and more across Sri Lanka.
+              <p className="text-sm text-zinc-300 leading-relaxed max-w-[340px]">
+                Message and hire ID-verified skilled workers across 25 service categories and all
+                25 districts of Sri Lanka.
               </p>
             </div>
           </div>
@@ -548,8 +578,8 @@ export function AuthFlow({
             <PWAInstallButton variant="row" />
 
             <p className="text-[11px] text-center text-zinc-500 leading-relaxed px-2">
-              Sign in with Google, choose whether you need a service or offer one, and agree to our
-              trilingual Terms of Use.
+              Sign in with Google, enter your Sri Lankan address, and choose whether you need a
+              service or offer one.
             </p>
 
             <div className="pt-1 text-center">
@@ -638,8 +668,8 @@ export function AuthFlow({
               How will you use WorkLK?
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Choose your permanent account role. Next, enter your contact details, location, and
-              accept our Terms of Use.
+              Choose your permanent account role. Next, enter your contact details, full Sri Lankan
+              address, and accept our Terms of Use.
             </p>
           </div>
 
@@ -660,8 +690,8 @@ export function AuthFlow({
               </div>
               <h2 className="font-display text-lg font-bold text-white mt-4">I Need a Service</h2>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                User / Customer — Browse ID-verified drivers, electricians, plumbers, AC technicians,
-                cleaners &amp; gardeners across Sri Lanka.
+                User / Customer — Browse and directly message ID-verified workers across 25
+                categories in all 25 Sri Lankan districts.
               </p>
             </button>
 
@@ -682,8 +712,8 @@ export function AuthFlow({
               </div>
               <h2 className="font-display text-lg font-bold text-white mt-4">I am a Worker</h2>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                Service Provider — Register with your NIC, choose your trade category, set your LKR
-                rate, and connect directly with customers.
+                Service Provider — Register with your NIC, receive a unique WorkLK Worker ID
+                (WLK-…), set your LKR rate, and chat with customers.
               </p>
             </button>
           </div>
@@ -708,10 +738,10 @@ export function AuthFlow({
           <div className="space-y-1.5">
             <p className="text-xs font-semibold text-[#E5B869]">Step 2 of 2 · User / Customer</p>
             <h1 className="font-display text-2xl font-bold text-white tracking-tight">
-              Your details &amp; location
+              Your details &amp; address
             </h1>
             <p className="text-sm text-zinc-400">
-              Enter your name, mobile number, and Sri Lankan address to start hiring verified
+              Enter your name, mobile number, and Sri Lankan address to message and hire verified
               workers.
             </p>
           </div>
@@ -760,10 +790,32 @@ export function AuthFlow({
 
             <div>
               <label
+                htmlFor="cust-address"
+                className="block text-xs font-medium text-zinc-400 mb-1.5"
+              >
+                Street / Home Address
+              </label>
+              <input
+                id="cust-address"
+                type="text"
+                autoComplete="street-address"
+                maxLength={SCHEMA_LIMITS.ADDRESS_MAX}
+                value={custAddress}
+                onChange={(e) => {
+                  setCustAddress(e.target.value);
+                  setError(null);
+                }}
+                placeholder="e.g. No. 45, Nawala Road, Koswatte"
+                className="w-full h-[50px] px-4 rounded-2xl bg-[#141417] border border-white/[0.08] text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#E5B869]"
+              />
+            </div>
+
+            <div>
+              <label
                 htmlFor="cust-district"
                 className="block text-xs font-medium text-zinc-400 mb-1.5"
               >
-                District
+                District (All 25 Sri Lanka Districts)
               </label>
               <select
                 id="cust-district"
@@ -774,10 +826,18 @@ export function AuthFlow({
                 }}
                 className="w-full h-[50px] px-4 rounded-2xl bg-[#141417] border border-white/[0.08] text-sm text-white focus:outline-none focus:border-[#E5B869]"
               >
-                {SRI_LANKA_DISTRICTS.map((dist) => (
-                  <option key={dist} value={dist} className="bg-[#141417] text-white">
-                    {dist}
-                  </option>
+                {SRI_LANKA_PROVINCE_GROUPS.map((group) => (
+                  <optgroup
+                    key={group.province}
+                    label={group.province}
+                    className="bg-[#0D0D10] text-zinc-400"
+                  >
+                    {group.districts.map((dist) => (
+                      <option key={dist} value={dist} className="bg-[#141417] text-white">
+                        {dist}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -866,7 +926,7 @@ export function AuthFlow({
     );
   }
 
-  // --- SCREEN 3B: WORKER REGISTRATION WITH CATEGORY + DYNAMIC NIC / LICENSE / CERTIFICATE UPLOADS ---
+  // --- SCREEN 3B: WORKER REGISTRATION WITH 25 CATEGORIES, ADDRESS, WORKER ID & DYNAMIC DOC UPLOADS ---
   return (
     <MobileFrame
       header={renderOnboardingHeader('choose-role', 'Worker Registration')}
@@ -886,37 +946,82 @@ export function AuthFlow({
             Create your Worker profile
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Choose your service category, upload your NIC
-            {isDriverCategory ? ' & Driving License' : ''}, and agree to our Terms of Use.
+            Choose from {SERVICE_CATEGORIES.length} service categories, enter your address, upload
+            your NIC{isDriverCategory ? ' & Driving License' : ''}, and accept our Terms.
           </p>
         </div>
 
+        {/* Automatic Worker ID Assignment Info */}
+        <div className="rounded-2xl bg-[#141417] border border-[#E5B869]/25 px-3.5 py-3 flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-[#E5B869]/12 border border-[#E5B869]/30 flex items-center justify-center text-[#E5B869] shrink-0">
+            <Hash className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-white">Unique WorkLK Worker ID</p>
+            <p className="text-[11px] text-zinc-400 leading-snug">
+              An official ID (<span className="font-mono text-[#E5B869]">WLK-XXXXXX</span>) is
+              assigned automatically when you register.
+            </p>
+          </div>
+        </div>
+
         <div className="space-y-4">
-          {/* Select Service Category (8 categories) */}
-          <div>
-            <span className="block text-xs font-medium text-zinc-400 mb-2">
-              Select Service Category
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              {SERVICE_CATEGORIES.map((cat) => {
-                const active = wrkCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleSelectCategory(cat.id)}
-                    aria-pressed={active}
-                    className={`btn-luxury min-h-[48px] px-3 py-2.5 rounded-xl border text-left flex items-center gap-2 transition-colors ${
-                      active
-                        ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
-                        : 'bg-[#141417] border-white/[0.08] text-zinc-300 hover:border-white/[0.16]'
-                    }`}
-                  >
-                    <CategoryIcon category={cat.id} className="h-4 w-4 shrink-0" />
-                    <span className="text-xs font-semibold leading-tight">{cat.shortLabel}</span>
-                  </button>
-                );
-              })}
+          {/* Searchable 25 Service Categories Picker */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-zinc-400">
+                Select Service Category ({SERVICE_CATEGORIES.length})
+              </span>
+              <span className="text-[11px] font-semibold text-[#E5B869] truncate">
+                {selectedCategoryMeta.shortLabel}
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search
+                className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={categoryQuery}
+                onChange={(e) => setCategoryQuery(e.target.value)}
+                placeholder="Search category (e.g. mason, solar, CCTV, cook)..."
+                aria-label="Search service categories"
+                className="w-full h-[42px] pl-10 pr-4 rounded-xl bg-[#141417] border border-white/[0.08] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B869]"
+              />
+            </div>
+
+            <div className="max-h-[248px] overflow-y-auto mobile-scroll pr-0.5 rounded-2xl bg-[#0D0D10] border border-white/[0.07] p-2">
+              {filteredCategories.length === 0 ? (
+                <p className="py-6 text-center text-xs text-zinc-500">
+                  No category matches &ldquo;{categoryQuery}&rdquo;.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {filteredCategories.map((cat) => {
+                    const active = wrkCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleSelectCategory(cat.id)}
+                        aria-pressed={active}
+                        className={`btn-luxury min-h-[46px] px-2.5 py-2 rounded-xl border text-left flex items-center gap-2 transition-colors ${
+                          active
+                            ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
+                            : 'bg-[#141417] border-white/[0.07] text-zinc-300 hover:border-white/[0.16]'
+                        }`}
+                      >
+                        <CategoryIcon category={cat.id} className="h-4 w-4 shrink-0" />
+                        <span className="text-[11px] font-semibold leading-tight">
+                          {cat.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -957,13 +1062,38 @@ export function AuthFlow({
             />
           </div>
 
-          {/* District, City & Postal Code */}
+          <div>
+            <label
+              htmlFor="wrk-address"
+              className="block text-xs font-medium text-zinc-400 mb-1.5"
+            >
+              Residential / Street Address
+            </label>
+            <input
+              id="wrk-address"
+              type="text"
+              autoComplete="street-address"
+              maxLength={SCHEMA_LIMITS.ADDRESS_MAX}
+              value={wrkAddress}
+              onChange={(e) => {
+                setWrkAddress(e.target.value);
+                setError(null);
+              }}
+              placeholder="e.g. No. 18, Temple Road, Maharagama"
+              className="w-full h-[48px] px-4 rounded-2xl bg-[#141417] border border-white/[0.08] text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#E5B869]"
+            />
+            <p className="text-[11px] text-zinc-500 mt-1">
+              Kept private for verification — only your city and district are shown publicly.
+            </p>
+          </div>
+
+          {/* All 25 Districts Grouped by 9 Provinces */}
           <div>
             <label
               htmlFor="wrk-district"
               className="block text-xs font-medium text-zinc-400 mb-1.5"
             >
-              District
+              District (All 25 Sri Lanka Districts)
             </label>
             <select
               id="wrk-district"
@@ -974,10 +1104,18 @@ export function AuthFlow({
               }}
               className="w-full h-[48px] px-4 rounded-2xl bg-[#141417] border border-white/[0.08] text-sm text-white focus:outline-none focus:border-[#E5B869]"
             >
-              {SRI_LANKA_DISTRICTS.map((dist) => (
-                <option key={dist} value={dist} className="bg-[#141417] text-white">
-                  {dist}
-                </option>
+              {SRI_LANKA_PROVINCE_GROUPS.map((group) => (
+                <optgroup
+                  key={group.province}
+                  label={group.province}
+                  className="bg-[#0D0D10] text-zinc-400"
+                >
+                  {group.districts.map((dist) => (
+                    <option key={dist} value={dist} className="bg-[#141417] text-white">
+                      {dist}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>

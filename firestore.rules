@@ -42,6 +42,10 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidWorkerCode(code) {
+      return isStringInRange(code, 10, 10) && code.matches('^WLK-[A-Z0-9]{6}$');
+    }
+
     function isValidServiceCategory(cat) {
       return cat in [
         'drivers',
@@ -49,8 +53,25 @@ service cloud.firestore {
         'plumbers',
         'ac_appliance',
         'carpenters_masons',
+        'masons_tilers',
+        'painters',
+        'welders_metal',
+        'aluminum_glass',
+        'roofing_ceiling',
+        'mechanics_auto',
+        'cctv_security',
+        'solar_power',
+        'it_computer',
         'home_cleaning',
         'gardening_outdoor',
+        'pest_control',
+        'movers_delivery',
+        'cooks_catering',
+        'caregivers_nannies',
+        'tutors_education',
+        'beauty_grooming',
+        'tailors_laundry',
+        'photography_events',
         'other_technicians'
       ];
     }
@@ -66,6 +87,13 @@ service cloud.firestore {
       ];
     }
 
+    function isConversationParticipant(conversationId) {
+      return exists(/databases/$(database)/documents/conversations/$(conversationId)) && (
+        get(/databases/$(database)/documents/conversations/$(conversationId)).data.customerId == request.auth.uid ||
+        get(/databases/$(database)/documents/conversations/$(conversationId)).data.workerId == request.auth.uid
+      );
+    }
+
     // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
     function isValidUserAccount(data) {
       return data.keys().hasAll([
@@ -73,7 +101,7 @@ service cloud.firestore {
           'district', 'city', 'postalCode', 'photoUrl', 'termsAccepted', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'role', 'name', 'email', 'phone',
+          'uid', 'role', 'name', 'email', 'phone', 'address',
           'district', 'city', 'postalCode', 'photoUrl', 'termsAccepted', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) &&
@@ -81,6 +109,7 @@ service cloud.firestore {
         isStringInRange(data.name, 2, 80) &&
         isStringInRange(data.email, 5, 160) &&
         isStringInRange(data.phone, 9, 24) &&
+        (!('address' in data) || isStringInRange(data.address, 5, 160)) &&
         isStringInRange(data.district, 2, 40) &&
         isStringInRange(data.city, 2, 60) &&
         isStringInRange(data.postalCode, 5, 5) &&
@@ -100,13 +129,14 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'name', 'photoUrl', 'category', 'district', 'city',
+          'uid', 'workerCode', 'name', 'photoUrl', 'category', 'district', 'city',
           'transmissions', 'vehicleTypes', 'experienceYears',
           'rateLkr', 'rateUnit', 'bio', 'languages',
           'rating', 'reviewCount', 'availableNow', 'verificationStatus',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) &&
+        (!('workerCode' in data) || isValidWorkerCode(data.workerCode)) &&
         isStringInRange(data.name, 2, 80) &&
         isStringInRange(data.photoUrl, 0, 2048) &&
         isValidServiceCategory(data.category) &&
@@ -151,7 +181,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'email', 'phone', 'postalCode',
+          'uid', 'email', 'phone', 'address', 'postalCode',
           'nicFrontImage', 'nicBackImage',
           'licenseFrontImage', 'licenseBackImage', 'certificateImage',
           'createdAt', 'updatedAt'
@@ -159,6 +189,7 @@ service cloud.firestore {
         isValidId(data.uid) &&
         isStringInRange(data.email, 5, 160) &&
         isStringInRange(data.phone, 9, 24) &&
+        (!('address' in data) || isStringInRange(data.address, 5, 160)) &&
         isStringInRange(data.postalCode, 5, 5) &&
         data.postalCode.matches('^[0-9]{5}$') &&
         isStringInRange(data.nicFrontImage, 1, 250000) &&
@@ -179,7 +210,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'customerId', 'customerName', 'customerPhone',
-          'workerId', 'workerName', 'workerCategory', 'workerPhotoUrl', 'workerCity', 'workerPhone',
+          'workerId', 'workerCode', 'workerName', 'workerCategory', 'workerPhotoUrl', 'workerCity', 'workerPhone',
           'date', 'time', 'locationArea', 'transmission', 'jobDescription', 'note',
           'status', 'createdAt', 'updatedAt'
         ]) &&
@@ -187,6 +218,7 @@ service cloud.firestore {
         isStringInRange(data.customerName, 2, 80) &&
         isStringInRange(data.customerPhone, 9, 24) &&
         isValidId(data.workerId) &&
+        (!('workerCode' in data) || isValidWorkerCode(data.workerCode)) &&
         isStringInRange(data.workerName, 2, 80) &&
         isValidServiceCategory(data.workerCategory) &&
         isStringInRange(data.workerPhotoUrl, 0, 2048) &&
@@ -194,13 +226,57 @@ service cloud.firestore {
         isStringInRange(data.workerPhone, 0, 24) &&
         isStringInRange(data.date, 8, 16) &&
         isStringInRange(data.time, 4, 10) &&
-        isStringInRange(data.locationArea, 2, 120) &&
+        isStringInRange(data.locationArea, 2, 160) &&
         data.transmission in ['', 'Auto', 'Manual'] &&
         isStringInRange(data.jobDescription, 0, 280) &&
         isStringInRange(data.note, 0, 280) &&
         data.status in ['pending', 'accepted', 'declined'] &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'conversationId', 'customerId', 'customerName', 'customerPhotoUrl',
+          'workerId', 'workerCode', 'workerName', 'workerCategory', 'workerPhotoUrl',
+          'lastMessageText', 'lastMessageSenderId', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'conversationId', 'customerId', 'customerName', 'customerPhotoUrl',
+          'workerId', 'workerCode', 'workerName', 'workerCategory', 'workerPhotoUrl',
+          'lastMessageText', 'lastMessageSenderId', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.conversationId) &&
+        isValidId(data.customerId) &&
+        isStringInRange(data.customerName, 2, 80) &&
+        isStringInRange(data.customerPhotoUrl, 0, 2048) &&
+        isValidId(data.workerId) &&
+        isValidWorkerCode(data.workerCode) &&
+        isStringInRange(data.workerName, 2, 80) &&
+        isValidServiceCategory(data.workerCategory) &&
+        isStringInRange(data.workerPhotoUrl, 0, 2048) &&
+        isStringInRange(data.lastMessageText, 1, 500) &&
+        isValidId(data.lastMessageSenderId) &&
+        (data.lastMessageSenderId == data.customerId || data.lastMessageSenderId == data.workerId) &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'senderId', 'senderRole', 'senderName', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'senderId', 'senderRole', 'senderName', 'text', 'createdAt'
+        ]) &&
+        isValidId(data.senderId) &&
+        data.senderRole in ['customer', 'worker'] &&
+        isStringInRange(data.senderName, 2, 80) &&
+        isStringInRange(data.text, 1, 500) &&
+        data.createdAt is timestamp;
     }
 
     function isValidAdminRecord(data) {
@@ -210,7 +286,7 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    // 4. Collection: /users/{userId} (Strict PII Isolation)
+    // 4. Collection: /users/{userId} (Strict PII Isolation including Residential Address)
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
@@ -219,6 +295,8 @@ service cloud.firestore {
         isValidId(userId) &&
         userId == request.auth.uid &&
         isValidUserAccount(incoming()) &&
+        'address' in incoming() &&
+        isStringInRange(incoming().address, 5, 160) &&
         incoming().uid == request.auth.uid &&
         incoming().email == request.auth.token.email &&
         incoming().createdAt == request.time &&
@@ -237,7 +315,7 @@ service cloud.firestore {
             incoming().email == existing().email &&
             incoming().termsAccepted == true &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'phone', 'district', 'city', 'postalCode', 'photoUrl', 'updatedAt'
+              'name', 'phone', 'address', 'district', 'city', 'postalCode', 'photoUrl', 'updatedAt'
             ])
           )
         );
@@ -262,6 +340,8 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(workerId) &&
         isValidWorkerListing(incoming()) &&
+        'workerCode' in incoming() &&
+        isValidWorkerCode(incoming().workerCode) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
           (
@@ -281,6 +361,10 @@ service cloud.firestore {
         isValidId(workerId) &&
         isValidWorkerListing(incoming()) &&
         incoming().uid == existing().uid &&
+        (
+          (!('workerCode' in existing()) && !('workerCode' in incoming())) ||
+          ('workerCode' in existing() && 'workerCode' in incoming() && incoming().workerCode == existing().workerCode)
+        ) &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           // Tier 1: Admin approves or rejects worker verification
@@ -290,7 +374,7 @@ service cloud.firestore {
               'verificationStatus', 'updatedAt'
             ])
           ) ||
-          // Tier 2: Worker updates own listing and availability (cannot self-approve or alter ratings)
+          // Tier 2: Worker updates own listing and availability (cannot self-approve or alter workerCode/ratings)
           (
             isOwner(workerId) &&
             incoming().verificationStatus == existing().verificationStatus &&
@@ -319,6 +403,8 @@ service cloud.firestore {
           isValidId(workerId) &&
           docId == 'verification' &&
           isValidWorkerPrivate(incoming()) &&
+          'address' in incoming() &&
+          isStringInRange(incoming().address, 5, 160) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           existsAfter(/databases/$(database)/documents/workers/$(workerId)) && (
@@ -346,7 +432,7 @@ service cloud.firestore {
               isOwner(workerId) &&
               incoming().email == existing().email &&
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'phone', 'postalCode', 'nicFrontImage', 'nicBackImage',
+                'phone', 'address', 'postalCode', 'nicFrontImage', 'nicBackImage',
                 'licenseFrontImage', 'licenseBackImage', 'certificateImage', 'updatedAt'
               ])
             )
@@ -374,6 +460,8 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(requestId) &&
         isValidServiceRequest(incoming()) &&
+        'workerCode' in incoming() &&
+        isValidWorkerCode(incoming().workerCode) &&
         incoming().customerId == request.auth.uid &&
         incoming().workerId != request.auth.uid &&
         incoming().status == 'pending' &&
@@ -416,7 +504,115 @@ service cloud.firestore {
       allow delete: if isValidId(requestId) && isAdmin();
     }
 
-    // 8. Collection: /admins/{adminId}
+    // 8. Collection: /conversations/{conversationId} (Private Customer <-> Worker Messaging)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() &&
+        isValidId(conversationId) && (
+          existing().customerId == request.auth.uid ||
+          existing().workerId == request.auth.uid ||
+          isAdmin()
+        );
+
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().conversationId == conversationId &&
+        conversationId == incoming().customerId + '__' + incoming().workerId &&
+        incoming().customerId != incoming().workerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastMessageAt == request.time && (
+          // Action: Customer initiates direct chat with an approved Worker
+          (
+            incoming().customerId == request.auth.uid &&
+            incoming().lastMessageSenderId == request.auth.uid &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['customer', 'owner'] &&
+            (
+              isSampleWorkerId(incoming().workerId) ||
+              (
+                exists(/databases/$(database)/documents/workers/$(incoming().workerId)) &&
+                get(/databases/$(database)/documents/workers/$(incoming().workerId)).data.verificationStatus == 'approved'
+              )
+            )
+          ) ||
+          // Action: Approved Worker initiates chat with an existing Customer
+          (
+            incoming().workerId == request.auth.uid &&
+            incoming().lastMessageSenderId == request.auth.uid &&
+            exists(/databases/$(database)/documents/workers/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/workers/$(request.auth.uid)).data.verificationStatus == 'approved' &&
+            exists(/databases/$(database)/documents/users/$(incoming().customerId))
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().conversationId == existing().conversationId &&
+        incoming().customerId == existing().customerId &&
+        incoming().workerId == existing().workerId &&
+        incoming().workerCode == existing().workerCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().lastMessageAt == request.time && (
+          isAdmin() ||
+          // Action: Either participant updates latest message preview
+          (
+            (existing().customerId == request.auth.uid || existing().workerId == request.auth.uid) &&
+            incoming().lastMessageSenderId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(conversationId) && isAdmin();
+
+      // 8b. Subcollection: /conversations/{conversationId}/messages/{messageId} (Master Gate)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) && (
+            isConversationParticipant(conversationId) ||
+            isAdmin()
+          );
+
+        allow list: if isSignedIn() &&
+          isValidId(conversationId) && (
+            isConversationParticipant(conversationId) ||
+            isAdmin()
+          );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isConversationParticipant(conversationId) && (
+            (
+              incoming().senderRole == 'customer' &&
+              get(/databases/$(database)/documents/conversations/$(conversationId)).data.customerId == request.auth.uid
+            ) ||
+            (
+              incoming().senderRole == 'worker' &&
+              get(/databases/$(database)/documents/conversations/$(conversationId)).data.workerId == request.auth.uid
+            )
+          );
+
+        allow update: if false;
+        allow delete: if isValidId(conversationId) && isValidId(messageId) && isAdmin();
+      }
+    }
+
+    // 9. Collection: /admins/{adminId}
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
       allow list: if isAdmin();

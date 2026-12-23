@@ -5,14 +5,21 @@ import {
   Eye,
   FileText,
   LogOut,
+  MapPin,
   RefreshCw,
   Search,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import type { CategoryFilter, VerificationStatus, WorkerAccount } from '../types';
+import type {
+  CategoryFilter,
+  DistrictFilter,
+  VerificationStatus,
+  WorkerAccount,
+} from '../types';
 import {
   SERVICE_CATEGORIES,
+  SRI_LANKA_PROVINCE_GROUPS,
   formatWorkerCategoryBadge,
   formatWorkerRate,
   getCategoryMeta,
@@ -47,6 +54,7 @@ export function AdminApp({
 }: AdminAppProps) {
   const [filter, setFilter] = useState<AdminFilter>('pending');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [districtFilter, setDistrictFilter] = useState<DistrictFilter>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -70,19 +78,22 @@ export function AdminApp({
       .filter((w) => {
         if (w.status !== filter) return false;
         if (categoryFilter !== 'all' && w.category !== categoryFilter) return false;
+        if (districtFilter !== 'All' && w.district !== districtFilter) return false;
         if (!q) return true;
         const catMeta = getCategoryMeta(w.category);
         return (
+          w.workerCode.toLowerCase().includes(q) ||
           w.name.toLowerCase().includes(q) ||
           w.city.toLowerCase().includes(q) ||
           w.district.toLowerCase().includes(q) ||
+          (w.address || '').toLowerCase().includes(q) ||
           catMeta.label.toLowerCase().includes(q) ||
           catMeta.badgeLabel.toLowerCase().includes(q) ||
           w.vehicleTypes.some((v) => v.toLowerCase().includes(q))
         );
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [workers, filter, categoryFilter, searchQuery]);
+  }, [workers, filter, categoryFilter, districtFilter, searchQuery]);
 
   const handleStatusChange = async (workerId: string, status: VerificationStatus) => {
     setBusyId(workerId);
@@ -224,7 +235,7 @@ export function AdminApp({
           </div>
         </div>
 
-        {/* Search Workers */}
+        {/* Search Workers (including by Worker ID) */}
         <div className="relative">
           <Search
             className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -234,45 +245,49 @@ export function AdminApp({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search worker, category, district, or city..."
+            placeholder="Search Worker ID (WLK-...), name, trade, or city..."
             aria-label="Search worker applications"
             className="w-full h-[44px] pl-10 pr-4 rounded-xl bg-[#141417] border border-white/[0.08] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B869]"
           />
         </div>
 
-        {/* Category Filter Strip */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
-          <button
-            type="button"
-            aria-pressed={categoryFilter === 'all'}
-            onClick={() => setCategoryFilter('all')}
-            className={`btn-luxury shrink-0 min-h-[34px] px-3 rounded-xl text-[11px] font-semibold border whitespace-nowrap ${
-              categoryFilter === 'all'
-                ? 'bg-[#E5B869]/15 border-[#E5B869]/50 text-[#F2D191]'
-                : 'bg-[#141417] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
-            }`}
+        {/* Category (25) & District (25) Filter Controls */}
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+            className="w-full h-[42px] px-3 rounded-xl bg-[#141417] border border-white/[0.08] text-xs font-medium text-zinc-200 focus:outline-none focus:border-[#E5B869]"
           >
-            All Categories
-          </button>
-          {SERVICE_CATEGORIES.map((cat) => {
-            const active = categoryFilter === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategoryFilter(cat.id)}
-                className={`btn-luxury shrink-0 min-h-[34px] px-3 rounded-xl text-[11px] font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 ${
-                  active
-                    ? 'bg-[#E5B869]/15 border-[#E5B869]/50 text-[#F2D191]'
-                    : 'bg-[#141417] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <CategoryIcon category={cat.id} className="h-3 w-3 shrink-0" />
-                <span>{cat.shortLabel}</span>
-              </button>
-            );
-          })}
+            <option value="all" className="bg-[#141417]">
+              All Categories ({SERVICE_CATEGORIES.length})
+            </option>
+            {SERVICE_CATEGORIES.map((cat) => (
+              <option key={cat.id} value={cat.id} className="bg-[#141417]">
+                {cat.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by district"
+            value={districtFilter}
+            onChange={(e) => setDistrictFilter(e.target.value as DistrictFilter)}
+            className="w-full h-[42px] px-3 rounded-xl bg-[#141417] border border-white/[0.08] text-xs font-medium text-zinc-200 focus:outline-none focus:border-[#E5B869]"
+          >
+            <option value="All" className="bg-[#141417]">
+              All 25 Districts
+            </option>
+            {SRI_LANKA_PROVINCE_GROUPS.map((group) => (
+              <optgroup key={group.province} label={group.province} className="bg-[#141417]">
+                {group.districts.map((dist) => (
+                  <option key={dist} value={dist} className="bg-[#141417]">
+                    {dist}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
 
         {/* Status Filter Tabs */}
@@ -305,8 +320,8 @@ export function AdminApp({
           <div className="py-12 px-5 text-center rounded-2xl bg-[#141417] border border-white/[0.08] space-y-2">
             <p className="text-sm font-semibold text-white">No {filter} workers</p>
             <p className="text-xs text-zinc-400">
-              {searchQuery.trim() || categoryFilter !== 'all'
-                ? 'No worker profiles match your active category or search filter.'
+              {searchQuery.trim() || categoryFilter !== 'all' || districtFilter !== 'All'
+                ? 'No worker profiles match your active category, district, or search filter.'
                 : filter === 'pending'
                   ? 'All worker ID and verification submissions have been reviewed.'
                   : 'Switch tabs above to inspect other verification statuses.'}
@@ -374,7 +389,10 @@ export function AdminApp({
                         <h2 className="font-display text-base font-bold text-white truncate">
                           {wrk.name}
                         </h2>
-                        <p className="font-mono text-xs text-zinc-400 tabular-nums truncate">
+                        <p className="font-mono text-xs text-[#E5B869] tabular-nums truncate">
+                          ID: {wrk.workerCode}
+                        </p>
+                        <p className="font-mono text-[11px] text-zinc-400 tabular-nums truncate">
                           {wrk.phone || 'Verified Worker'} · Google ✓
                         </p>
                       </div>
@@ -399,7 +417,10 @@ export function AdminApp({
                   {/* Category Strip */}
                   <div className="flex items-center justify-between gap-2 rounded-xl bg-[#0D0D10] border border-[#E5B869]/20 px-3 py-2">
                     <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F2D191] min-w-0">
-                      <CategoryIcon category={wrk.category} className="h-3.5 w-3.5 text-[#E5B869] shrink-0" />
+                      <CategoryIcon
+                        category={wrk.category}
+                        className="h-3.5 w-3.5 text-[#E5B869] shrink-0"
+                      />
                       <span className="truncate">{categoryBadge}</span>
                     </span>
                     <span className="text-[11px] font-semibold text-zinc-400 tabular-nums shrink-0">
@@ -422,6 +443,15 @@ export function AdminApp({
                         {formatWorkerRate(wrk.rateAmount, wrk.rateUnit)}
                       </p>
                     </div>
+                    {wrk.address && (
+                      <div className="col-span-2">
+                        <p className="text-zinc-500 flex items-center gap-1">
+                          <MapPin className="h-3 w-3 text-[#E5B869]" aria-hidden="true" />
+                          Residential Address
+                        </p>
+                        <p className="text-zinc-200 font-medium mt-0.5">{wrk.address}</p>
+                      </div>
+                    )}
                     {isDriver && wrk.vehicleTypes.length > 0 && (
                       <div className="col-span-2">
                         <p className="text-zinc-500">Vehicles Selected</p>
@@ -440,10 +470,10 @@ export function AdminApp({
                     )}
                   </div>
 
-                  {/* Verification Documents (NIC + Driving License / Certificate) */}
+                  {/* Verification Documents */}
                   {docItems.length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                      <p className="text-[11px] font-semibold text-zinc-500">
                         Submitted Verification Documents ({docItems.length})
                       </p>
                       <div className="grid grid-cols-2 gap-2.5">
@@ -469,7 +499,10 @@ export function AdminApp({
                               <span className="text-[11px] font-medium text-white truncate">
                                 {docItem.label}
                               </span>
-                              <Eye className="h-3.5 w-3.5 text-zinc-200 shrink-0" aria-hidden="true" />
+                              <Eye
+                                className="h-3.5 w-3.5 text-zinc-200 shrink-0"
+                                aria-hidden="true"
+                              />
                             </div>
                           </button>
                         ))}
@@ -524,7 +557,9 @@ export function AdminApp({
             className="btn-luxury w-full min-h-[44px] rounded-xl bg-[#141417] hover:bg-[#1B1B20] border border-white/[0.08] text-xs font-semibold text-zinc-400 hover:text-zinc-200 flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Database className="h-3.5 w-3.5 text-[#E5B869]" aria-hidden="true" />
-            <span>{seeding ? 'Syncing 6 Sample Workers...' : 'Sync 6 Sample Sri Lankan Workers'}</span>
+            <span>
+              {seeding ? 'Syncing 6 Sample Workers...' : 'Sync 6 Sample Sri Lankan Workers'}
+            </span>
           </button>
         </div>
       </div>

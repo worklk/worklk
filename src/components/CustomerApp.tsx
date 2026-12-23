@@ -7,13 +7,16 @@ import {
   Copy,
   FileText,
   Globe,
+  Hash,
   LayoutGrid,
   LogOut,
   MapPin,
   MessageCircle,
+  MessageSquare,
   Phone,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Star,
   User,
   Wrench,
@@ -21,19 +24,23 @@ import {
 } from 'lucide-react';
 import type {
   CategoryFilter,
-  CityAreaFilter,
+  ChatConversation,
   CustomerAccount,
+  DistrictFilter,
+  ServiceCategory,
   ServiceRequest,
   Transmission,
   WorkerAccount,
 } from '../types';
 import {
-  AREA_FILTERS,
   SCHEMA_LIMITS,
   SERVICE_CATEGORIES,
+  SRI_LANKA_PROVINCE_GROUPS,
+  buildConversationId,
   buildTelUrl,
   buildWhatsAppUrl,
   filterVerifiedWorkers,
+  formatShortMessageTime,
   formatTransmissionLabel,
   formatWorkerCategoryBadge,
   formatWorkerRate,
@@ -42,17 +49,27 @@ import {
   validateServiceRequestInput,
 } from '../utils/matching';
 import { CategoryIcon } from './CategoryIcon';
+import { ChatThreadSheet } from './ChatThreadSheet';
 import { AboutTermsSheet, ConfirmLogoutModal } from './LegalModals';
 import { MobileFrame } from './MobileFrame';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SafeImage } from './SafeImage';
 
-type CustomerTab = 'find' | 'requests' | 'profile';
+type CustomerTab = 'find' | 'requests' | 'messages' | 'profile';
+
+interface ChatWorkerTarget {
+  workerId: string;
+  workerCode: string;
+  workerName: string;
+  workerCategory: ServiceCategory;
+  workerPhotoUrl: string;
+}
 
 interface CustomerAppProps {
   customer: CustomerAccount;
   workers: WorkerAccount[];
   requests: ServiceRequest[];
+  conversations: ChatConversation[];
   onSendServiceRequest: (params: {
     worker: WorkerAccount;
     date: string;
@@ -61,6 +78,14 @@ interface CustomerAppProps {
     transmission?: Transmission | '';
     jobDescription?: string;
     note: string;
+  }) => Promise<void>;
+  onSendMessage: (params: {
+    workerId: string;
+    workerCode: string;
+    workerName: string;
+    workerCategory: ServiceCategory;
+    workerPhotoUrl: string;
+    text: string;
   }) => Promise<void>;
   onLogOut: () => Promise<void>;
 }
@@ -100,17 +125,22 @@ const WorkerCard = memo(function WorkerCard({ worker, index, onSelect }: WorkerC
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-[15px] font-bold text-white truncate">
-              {worker.name}
-            </h3>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold text-white truncate">
+                {worker.name}
+              </h3>
+              <p className="font-mono text-[11px] text-zinc-400 mt-0.5 tabular-nums">
+                {worker.workerCode}
+              </p>
+            </div>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-100 tabular-nums shrink-0">
               <Star className="h-3.5 w-3.5 text-[#E5B869] fill-[#E5B869]" aria-hidden="true" />
               {worker.rating.toFixed(1)}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5B869] bg-[#E5B869]/12 border border-[#E5B869]/25 rounded-md px-1.5 py-0.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5B869]">
               <CategoryIcon category={worker.category} className="h-3 w-3 shrink-0" />
               <span>{categoryBadge}</span>
             </span>
@@ -122,15 +152,15 @@ const WorkerCard = memo(function WorkerCard({ worker, index, onSelect }: WorkerC
 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-xs text-zinc-400 tabular-nums">
             <span className="truncate">
-              {worker.city} · {worker.experienceYears}{' '}
-              {worker.experienceYears === 1 ? 'yr' : 'yrs'} exp
+              {worker.city}, {worker.district} · {worker.experienceYears}{' '}
+              {worker.experienceYears === 1 ? 'yr' : 'yrs'}
             </span>
             {worker.isAvailable ? (
-              <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 border border-emerald-500/25 rounded-md px-1.5 py-0.5 shrink-0">
-                Available Now
+              <span className="text-[11px] font-semibold text-emerald-400 shrink-0">
+                · Available
               </span>
             ) : (
-              <span className="text-[11px] font-medium text-zinc-500 shrink-0">Unavailable</span>
+              <span className="text-[11px] font-medium text-zinc-500 shrink-0">· Busy</span>
             )}
           </div>
         </div>
@@ -140,7 +170,7 @@ const WorkerCard = memo(function WorkerCard({ worker, index, onSelect }: WorkerC
         <span className="font-mono text-sm font-semibold text-[#E5B869] tabular-nums">
           {formatWorkerRate(worker.rateAmount, worker.rateUnit)}
         </span>
-        <span className="text-xs font-semibold text-zinc-300">View &amp; Request →</span>
+        <span className="text-xs font-semibold text-zinc-300">View, Message &amp; Hire →</span>
       </div>
     </button>
   );
@@ -150,17 +180,23 @@ export function CustomerApp({
   customer,
   workers,
   requests,
+  conversations,
   onSendServiceRequest,
+  onSendMessage,
   onLogOut,
 }: CustomerAppProps) {
   const [activeTab, setActiveTab] = useState<CustomerTab>('find');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
-  const [areaFilter, setAreaFilter] = useState<CityAreaFilter>('All');
+  const [districtFilter, setDistrictFilter] = useState<DistrictFilter>('All');
   const [availableOnly, setAvailableOnly] = useState(false);
+
+  const [showCategorySheet, setShowCategorySheet] = useState(false);
+  const [categorySheetQuery, setCategorySheetQuery] = useState('');
 
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
   const [bookingWorkerId, setBookingWorkerId] = useState<string | null>(null);
+  const [activeChatTarget, setActiveChatTarget] = useState<ChatWorkerTarget | null>(null);
 
   const [reqDate, setReqDate] = useState<string>(getDefaultDate);
   const [reqTime, setReqTime] = useState<string>('09:00');
@@ -180,12 +216,23 @@ export function CustomerApp({
     () =>
       filterVerifiedWorkers(workers, {
         category: categoryFilter,
-        area: areaFilter,
+        district: districtFilter,
         availableOnly,
         searchQuery,
       }),
-    [workers, categoryFilter, areaFilter, availableOnly, searchQuery],
+    [workers, categoryFilter, districtFilter, availableOnly, searchQuery],
   );
+
+  const filteredCategorySheetList = useMemo(() => {
+    const q = categorySheetQuery.trim().toLowerCase();
+    if (!q) return SERVICE_CATEGORIES;
+    return SERVICE_CATEGORIES.filter(
+      (cat) =>
+        cat.label.toLowerCase().includes(q) ||
+        cat.shortLabel.toLowerCase().includes(q) ||
+        cat.badgeLabel.toLowerCase().includes(q),
+    );
+  }, [categorySheetQuery]);
 
   const myRequests = useMemo(
     () =>
@@ -196,6 +243,10 @@ export function CustomerApp({
   );
 
   const acceptedCount = myRequests.filter((r) => r.status === 'accepted').length;
+  const hasWorkerReply = conversations.some(
+    (c) => c.lastMessageSenderId && c.lastMessageSenderId !== customer.id,
+  );
+
   const selectedWorker = workers.find((w) => w.id === selectedWorkerId) ?? null;
   const bookingWorker = workers.find((w) => w.id === bookingWorkerId) ?? null;
 
@@ -204,9 +255,17 @@ export function CustomerApp({
     setBookingWorkerId(worker.id);
     setReqTransmission(worker.skills[0] ?? 'Auto');
     setReqJobDescription('');
-    setReqLocationArea(`${customer.city}, ${customer.district}`);
+    const prefilled = customer.address
+      ? `${customer.address}, ${customer.city}`
+      : `${customer.city}, ${customer.district}`;
+    setReqLocationArea(prefilled.slice(0, SCHEMA_LIMITS.LOCATION_MAX));
     setReqNote('');
     setReqError(null);
+  };
+
+  const openChatWithWorker = (target: ChatWorkerTarget) => {
+    setSelectedWorkerId(null);
+    setActiveChatTarget(target);
   };
 
   const handleConfirmRequest = async (e: React.FormEvent) => {
@@ -248,9 +307,9 @@ export function CustomerApp({
     }
   };
 
-  const handleCopyPhone = (id: string, phone: string) => {
+  const handleCopyText = (id: string, value: string) => {
     if (navigator.clipboard) {
-      void navigator.clipboard.writeText(phone);
+      void navigator.clipboard.writeText(value);
     }
     setCopiedId(id);
     setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
@@ -267,6 +326,12 @@ export function CustomerApp({
   };
 
   const firstName = customer.name.split(' ')[0] || customer.name;
+  const activeConversationId = activeChatTarget
+    ? buildConversationId(customer.id, activeChatTarget.workerId)
+    : '';
+  const hasExistingChat = activeChatTarget
+    ? conversations.some((c) => c.id === activeConversationId)
+    : false;
 
   const header = (
     <div className="h-[58px] px-5 flex items-center justify-between gap-3">
@@ -280,13 +345,17 @@ export function CustomerApp({
               Work<span className="text-[#E5B869]">LK</span>
             </p>
             <p className="text-[11px] text-zinc-400 truncate">
-              Hi {firstName} · {customer.city}
+              Hi {firstName} · {customer.city}, {customer.district}
             </p>
           </div>
         </div>
       ) : (
         <h1 className="font-display text-base font-bold text-white">
-          {activeTab === 'requests' ? 'My Requests' : 'Profile'}
+          {activeTab === 'requests'
+            ? 'My Requests'
+            : activeTab === 'messages'
+              ? 'Messages'
+              : 'Profile'}
         </h1>
       )}
 
@@ -299,11 +368,12 @@ export function CustomerApp({
   );
 
   const bottomNav = (
-    <div className="h-full grid grid-cols-3 items-center gap-1">
+    <div className="h-full grid grid-cols-4 items-center gap-1">
       {(
         [
-          { id: 'find', label: 'Find Services', icon: Search },
-          { id: 'requests', label: 'My Requests', icon: Calendar },
+          { id: 'find', label: 'Find', icon: Search },
+          { id: 'requests', label: 'Requests', icon: Calendar },
+          { id: 'messages', label: 'Messages', icon: MessageSquare },
           { id: 'profile', label: 'Profile', icon: User },
         ] as { id: CustomerTab; label: string; icon: typeof Search }[]
       ).map((item) => {
@@ -324,6 +394,9 @@ export function CustomerApp({
               {item.id === 'requests' && acceptedCount > 0 && (
                 <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
               )}
+              {item.id === 'messages' && hasWorkerReply && (
+                <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-[#E5B869]" />
+              )}
             </span>
             <span className="text-[11px] font-medium whitespace-nowrap">{item.label}</span>
           </button>
@@ -334,6 +407,104 @@ export function CustomerApp({
 
   const overlay = (
     <>
+      {/* SEARCHABLE ALL-25 CATEGORIES PICKER SHEET */}
+      {showCategorySheet && (
+        <div
+          className="absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end justify-center animate-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Browse all service categories"
+        >
+          <div className="w-full max-h-[85%] bg-[#111114] border-t border-white/[0.1] rounded-t-[28px] flex flex-col overflow-hidden animate-sheet-up">
+            <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/[0.07] flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-bold text-white">
+                  All {SERVICE_CATEGORIES.length} Service Categories
+                </h2>
+                <p className="text-[11px] text-zinc-400">Select a trade to filter verified workers</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCategorySheet(false);
+                  setCategorySheetQuery('');
+                }}
+                aria-label="Close categories"
+                className="btn-luxury h-9 w-9 rounded-xl bg-[#1A1A1F] hover:bg-[#24242B] flex items-center justify-center text-zinc-300 shrink-0"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="shrink-0 px-5 pt-3.5 pb-2">
+              <div className="relative">
+                <Search
+                  className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={categorySheetQuery}
+                  onChange={(e) => setCategorySheetQuery(e.target.value)}
+                  placeholder="Search 25 trades (e.g. welder, solar, moving, tutor)..."
+                  aria-label="Search service categories"
+                  className="w-full h-[42px] pl-10 pr-4 rounded-xl bg-[#17171C] border border-white/[0.08] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B869]"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto mobile-scroll px-5 pb-6 pt-2">
+              <div className="grid grid-cols-2 gap-2">
+                {!categorySheetQuery.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategoryFilter('all');
+                      setShowCategorySheet(false);
+                    }}
+                    className={`btn-luxury min-h-[48px] px-3 py-2.5 rounded-xl border text-left flex items-center gap-2 transition-colors ${
+                      categoryFilter === 'all'
+                        ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
+                        : 'bg-[#16161B] border-white/[0.08] text-zinc-200 hover:border-white/[0.18]'
+                    }`}
+                  >
+                    <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-semibold leading-tight">All Categories</span>
+                  </button>
+                )}
+                {filteredCategorySheetList.map((cat) => {
+                  const active = categoryFilter === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setCategoryFilter(cat.id);
+                        setShowCategorySheet(false);
+                        setCategorySheetQuery('');
+                      }}
+                      className={`btn-luxury min-h-[48px] px-3 py-2.5 rounded-xl border text-left flex items-center gap-2 transition-colors ${
+                        active
+                          ? 'bg-[#E5B869]/15 border-[#E5B869] text-[#E5B869]'
+                          : 'bg-[#16161B] border-white/[0.08] text-zinc-200 hover:border-white/[0.18]'
+                      }`}
+                    >
+                      <CategoryIcon category={cat.id} className="h-4 w-4 shrink-0" />
+                      <span className="text-xs font-semibold leading-tight">{cat.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {filteredCategorySheetList.length === 0 && (
+                <p className="py-8 text-center text-xs text-zinc-500">
+                  No categories match &ldquo;{categorySheetQuery}&rdquo;.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* WORKER PROFILE SHEET */}
       {selectedWorker && (
         <div
@@ -343,15 +514,15 @@ export function CustomerApp({
           aria-label={`${selectedWorker.name} profile`}
         >
           <div className="w-full max-h-[88%] bg-[#111114] border-t border-white/[0.1] rounded-t-[28px] flex flex-col overflow-hidden animate-sheet-up">
-            <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/[0.07] flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-400">
+            <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/[0.07] flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-400 truncate">
                 {getCategoryMeta(selectedWorker.category).label}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedWorkerId(null)}
                 aria-label="Close worker profile"
-                className="btn-luxury h-9 w-9 rounded-xl bg-[#1A1A1F] hover:bg-[#24242B] flex items-center justify-center text-zinc-300"
+                className="btn-luxury h-9 w-9 rounded-xl bg-[#1A1A1F] hover:bg-[#24242B] flex items-center justify-center text-zinc-300 shrink-0"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -370,12 +541,10 @@ export function CustomerApp({
                   <h2 className="font-display text-xl font-bold text-white truncate">
                     {selectedWorker.name}
                   </h2>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5B869] bg-[#E5B869]/12 border border-[#E5B869]/25 rounded-md px-2 py-0.5">
-                      <CategoryIcon category={selectedWorker.category} className="h-3 w-3" />
-                      <span>{formatWorkerCategoryBadge(selectedWorker)}</span>
-                    </span>
-                  </div>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5B869]">
+                    <CategoryIcon category={selectedWorker.category} className="h-3.5 w-3.5" />
+                    <span>{formatWorkerCategoryBadge(selectedWorker)}</span>
+                  </p>
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
                       <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -437,7 +606,38 @@ export function CustomerApp({
               )}
 
               <div className="rounded-2xl bg-[#16161A] border border-white/[0.07] p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
+                    <Hash className="h-3.5 w-3.5 text-[#E5B869]" aria-hidden="true" />
+                    Worker ID
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-white tabular-nums">
+                      {selectedWorker.workerCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(`code-${selectedWorker.id}`, selectedWorker.workerCode)
+                      }
+                      aria-label="Copy Worker ID"
+                      className="btn-luxury h-7 px-2 rounded-lg bg-[#0E0E11] border border-white/[0.08] text-[11px] font-medium text-zinc-300 hover:text-white flex items-center gap-1"
+                    >
+                      {copiedId === `code-${selectedWorker.id}` ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 text-zinc-400">
                     <MapPin className="h-3.5 w-3.5 text-[#E5B869]" aria-hidden="true" />
                     Base Location
@@ -463,16 +663,32 @@ export function CustomerApp({
               </div>
 
               <p className="text-[11px] text-zinc-500 leading-relaxed">
-                For privacy, direct phone &amp; WhatsApp contact is shared as soon as{' '}
-                {selectedWorker.name.split(' ')[0]} accepts your request.
+                Message {selectedWorker.name.split(' ')[0]} in-app anytime to discuss job details.
+                Direct phone &amp; WhatsApp unlock once your request is accepted.
               </p>
             </div>
 
-            <div className="shrink-0 p-5 border-t border-white/[0.08] bg-[#111114]">
+            <div className="shrink-0 p-5 border-t border-white/[0.08] bg-[#111114] grid grid-cols-5 gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  openChatWithWorker({
+                    workerId: selectedWorker.id,
+                    workerCode: selectedWorker.workerCode,
+                    workerName: selectedWorker.name,
+                    workerCategory: selectedWorker.category,
+                    workerPhotoUrl: selectedWorker.photoUrl,
+                  })
+                }
+                className="btn-luxury col-span-2 min-h-[52px] rounded-2xl bg-[#1A1A20] hover:bg-[#23232B] border border-white/[0.1] text-sm font-semibold text-white flex items-center justify-center gap-2"
+              >
+                <MessageSquare className="h-4 w-4 text-[#E5B869]" aria-hidden="true" />
+                <span>Message</span>
+              </button>
               <button
                 type="button"
                 onClick={() => openBookingModal(selectedWorker)}
-                className="btn-luxury btn-luxury-gold w-full min-h-[52px] rounded-2xl bg-[#E5B869] hover:bg-[#ECC67F] text-sm font-bold text-[#09090B]"
+                className="btn-luxury btn-luxury-gold col-span-3 min-h-[52px] rounded-2xl bg-[#E5B869] hover:bg-[#ECC67F] text-sm font-bold text-[#09090B]"
               >
                 {selectedWorker.category === 'drivers' ? 'Request Driver' : 'Request Service'}
               </button>
@@ -496,7 +712,7 @@ export function CustomerApp({
                   Request {bookingWorker.name}
                 </h2>
                 <p className="text-xs text-zinc-400 tabular-nums">
-                  {formatWorkerCategoryBadge(bookingWorker)} ·{' '}
+                  {bookingWorker.workerCode} · {formatWorkerCategoryBadge(bookingWorker)} ·{' '}
                   {formatWorkerRate(bookingWorker.rateAmount, bookingWorker.rateUnit)}
                 </p>
               </div>
@@ -575,7 +791,7 @@ export function CustomerApp({
                 >
                   {bookingWorker.category === 'drivers'
                     ? 'Pickup Area / Address'
-                    : 'Service Location / Area'}
+                    : 'Service Location / Address'}
                 </label>
                 <input
                   id="req-location"
@@ -586,7 +802,7 @@ export function CustomerApp({
                     setReqLocationArea(e.target.value);
                     setReqError(null);
                   }}
-                  placeholder="e.g. Nawala Road, Nugegoda"
+                  placeholder="e.g. No. 45, Nawala Road, Nugegoda"
                   className="w-full h-[48px] px-4 rounded-xl bg-[#17171C] border border-white/[0.08] text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#E5B869]"
                 />
               </div>
@@ -664,6 +880,31 @@ export function CustomerApp({
         </div>
       )}
 
+      {/* REAL-TIME DIRECT MESSAGING DRAWER */}
+      {activeChatTarget && (
+        <ChatThreadSheet
+          open={Boolean(activeChatTarget)}
+          onClose={() => setActiveChatTarget(null)}
+          conversationId={activeConversationId}
+          hasExistingConversation={hasExistingChat}
+          currentUserId={customer.id}
+          currentUserRole="customer"
+          peerName={activeChatTarget.workerName}
+          peerSubtitle={`${activeChatTarget.workerCode} · ${getCategoryMeta(activeChatTarget.workerCategory).badgeLabel}`}
+          peerPhotoUrl={activeChatTarget.workerPhotoUrl}
+          onSendMessage={async (text) => {
+            await onSendMessage({
+              workerId: activeChatTarget.workerId,
+              workerCode: activeChatTarget.workerCode,
+              workerName: activeChatTarget.workerName,
+              workerCategory: activeChatTarget.workerCategory,
+              workerPhotoUrl: activeChatTarget.workerPhotoUrl,
+              text,
+            });
+          }}
+        />
+      )}
+
       <AboutTermsSheet open={showAboutTerms} onClose={() => setShowAboutTerms(false)} />
       <ConfirmLogoutModal
         open={showLogoutConfirm}
@@ -678,8 +919,8 @@ export function CustomerApp({
     <MobileFrame header={header} bottomNav={bottomNav} overlay={overlay}>
       {/* TAB 1: FIND VERIFIED WORKERS */}
       {activeTab === 'find' && (
-        <div className="px-5 pt-4 pb-6 space-y-4 animate-fade-up">
-          {/* Search Input */}
+        <div className="px-5 pt-4 pb-6 space-y-3.5 animate-fade-up">
+          {/* Search Input (supports name, category, city, district, Worker ID) */}
           <div className="relative">
             <Search
               className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -689,18 +930,27 @@ export function CustomerApp({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search electrician, plumber, driver, city..."
+              placeholder="Search trade, name, city, or Worker ID (WLK-)..."
               aria-label="Search verified workers"
               className="w-full h-[44px] pl-10 pr-4 rounded-xl bg-[#141417] border border-white/[0.08] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E5B869]"
             />
           </div>
 
-          {/* Horizontal Scrollable Service Category Filter */}
+          {/* Horizontal Scrollable Service Category Strip + All 25 Categories Trigger */}
           <div
             className="flex items-center gap-2 overflow-x-auto mobile-scroll -mx-5 px-5 pb-0.5"
             role="group"
             aria-label="Filter by service category"
           >
+            <button
+              type="button"
+              onClick={() => setShowCategorySheet(true)}
+              className="btn-luxury shrink-0 min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap bg-[#1A1A21] border border-[#E5B869]/35 text-[#E5B869] hover:bg-[#22222B]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>All {SERVICE_CATEGORIES.length}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setCategoryFilter('all')}
@@ -736,41 +986,50 @@ export function CustomerApp({
             })}
           </div>
 
-          {/* City/Area Filter + Available Now Toggle */}
-          <div className="flex items-center gap-2 overflow-x-auto mobile-scroll -mx-5 px-5 pb-0.5">
+          {/* All 25 Sri Lanka Districts Selector + Available Now Toggle */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <MapPin
+                className="h-3.5 w-3.5 text-[#E5B869] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <select
+                value={districtFilter}
+                onChange={(e) => setDistrictFilter(e.target.value as DistrictFilter)}
+                aria-label="Filter by Sri Lanka district"
+                className="w-full h-[40px] pl-8 pr-3 rounded-xl bg-[#141417] border border-white/[0.08] text-xs font-medium text-white focus:outline-none focus:border-[#E5B869]"
+              >
+                <option value="All" className="bg-[#141417] text-white">
+                  All 25 Districts
+                </option>
+                {SRI_LANKA_PROVINCE_GROUPS.map((group) => (
+                  <optgroup
+                    key={group.province}
+                    label={group.province}
+                    className="bg-[#0D0D10] text-zinc-400"
+                  >
+                    {group.districts.map((dist) => (
+                      <option key={dist} value={dist} className="bg-[#141417] text-white">
+                        {dist} District
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
             <button
               type="button"
               onClick={() => setAvailableOnly((v) => !v)}
               aria-pressed={availableOnly}
-              className={`btn-luxury shrink-0 min-h-[32px] px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+              className={`btn-luxury shrink-0 h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap ${
                 availableOnly
                   ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-400'
-                  : 'bg-[#141417] border-white/[0.07] text-zinc-400 hover:text-zinc-200'
+                  : 'bg-[#141417] border-white/[0.08] text-zinc-300 hover:text-white'
               }`}
             >
               Available Now
             </button>
-
-            <span className="h-4 w-px bg-white/[0.08] shrink-0" aria-hidden="true" />
-
-            {AREA_FILTERS.map((area) => {
-              const active = areaFilter === area;
-              return (
-                <button
-                  key={area}
-                  type="button"
-                  onClick={() => setAreaFilter(area)}
-                  aria-pressed={active}
-                  className={`btn-luxury shrink-0 min-h-[32px] px-3 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-white text-[#09090B]'
-                      : 'bg-[#141417] border border-white/[0.07] text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {area}
-                </button>
-              );
-            })}
           </div>
 
           {/* Verified Workers Feed */}
@@ -778,13 +1037,13 @@ export function CustomerApp({
             <div className="py-12 px-5 text-center rounded-2xl bg-[#141417] border border-white/[0.08] space-y-2">
               <p className="text-sm font-semibold text-white">No verified workers match</p>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Try switching to All categories or widening your city filter.
+                Try switching to All categories or widening your district filter.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setCategoryFilter('all');
-                  setAreaFilter('All');
+                  setDistrictFilter('All');
                   setAvailableOnly(false);
                   setSearchQuery('');
                 }}
@@ -815,8 +1074,7 @@ export function CustomerApp({
             <div className="py-16 px-5 text-center rounded-2xl bg-[#141417] border border-white/[0.08] space-y-2">
               <p className="text-sm font-semibold text-white">No service requests yet</p>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Browse ID-verified workers in Find Services and send a request. Direct Call &amp;
-                WhatsApp unlock once the worker accepts.
+                Browse ID-verified workers in Find and send a service request or direct message.
               </p>
               <button
                 type="button"
@@ -851,6 +1109,11 @@ export function CustomerApp({
                           <p className="text-xs text-zinc-400 mt-0.5 truncate">
                             {catMeta.badgeLabel} · {req.workerCity}
                           </p>
+                          {req.workerCode && (
+                            <p className="font-mono text-[10px] text-zinc-500 mt-0.5">
+                              {req.workerCode}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <span
@@ -904,6 +1167,24 @@ export function CustomerApp({
                       )}
                     </div>
 
+                    {/* Direct In-App Message Button (Available for every request) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openChatWithWorker({
+                          workerId: req.workerId,
+                          workerCode: req.workerCode,
+                          workerName: req.workerName,
+                          workerCategory: req.workerCategory,
+                          workerPhotoUrl: req.workerPhotoUrl,
+                        })
+                      }
+                      className="btn-luxury w-full min-h-[42px] rounded-xl bg-[#1A1A20] hover:bg-[#23232C] border border-white/[0.09] text-xs font-semibold text-zinc-100 flex items-center justify-center gap-2"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 text-[#E5B869]" aria-hidden="true" />
+                      <span>Message {req.workerName.split(' ')[0]}</span>
+                    </button>
+
                     {req.status === 'accepted' && req.workerPhone && (
                       <div className="pt-1 space-y-2.5">
                         <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
@@ -917,7 +1198,7 @@ export function CustomerApp({
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleCopyPhone(req.id, req.workerPhone)}
+                            onClick={() => handleCopyText(req.id, req.workerPhone)}
                             aria-label="Copy worker phone number"
                             className="btn-luxury h-9 px-3 rounded-lg bg-[#141417] border border-white/[0.08] text-xs font-medium text-zinc-200 flex items-center gap-1.5"
                           >
@@ -962,7 +1243,7 @@ export function CustomerApp({
                     {req.status === 'pending' && (
                       <p className="text-[11px] text-zinc-500">
                         Waiting for {req.workerName.split(' ')[0]} to accept and unlock phone
-                        contact.
+                        contact. You can message them above anytime.
                       </p>
                     )}
                   </article>
@@ -973,7 +1254,80 @@ export function CustomerApp({
         </div>
       )}
 
-      {/* TAB 3: CUSTOMER PROFILE */}
+      {/* TAB 3: DIRECT MESSAGES */}
+      {activeTab === 'messages' && (
+        <div className="px-5 pt-5 pb-6 space-y-3.5 animate-fade-up">
+          {conversations.length === 0 ? (
+            <div className="py-16 px-5 text-center rounded-2xl bg-[#141417] border border-white/[0.08] space-y-2.5">
+              <div className="h-12 w-12 mx-auto rounded-2xl bg-[#E5B869]/12 border border-[#E5B869]/30 flex items-center justify-center text-[#E5B869]">
+                <MessageSquare className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-white">No messages yet</p>
+              <p className="text-xs text-zinc-400 leading-relaxed max-w-[260px] mx-auto">
+                Open any verified worker profile in Find and tap Message to start a direct chat.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('find')}
+                className="btn-luxury btn-luxury-gold mt-2 inline-flex items-center justify-center min-h-[42px] px-5 rounded-xl bg-[#E5B869] text-xs font-bold text-[#09090B]"
+              >
+                Browse Workers
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {conversations.map((conv, idx) => {
+                const catMeta = getCategoryMeta(conv.workerCategory);
+                const sentByMe = conv.lastMessageSenderId === customer.id;
+                return (
+                  <button
+                    key={conv.id}
+                    type="button"
+                    onClick={() =>
+                      openChatWithWorker({
+                        workerId: conv.workerId,
+                        workerCode: conv.workerCode,
+                        workerName: conv.workerName,
+                        workerCategory: conv.workerCategory,
+                        workerPhotoUrl: conv.workerPhotoUrl,
+                      })
+                    }
+                    style={{ animationDelay: `${Math.min(idx * 40, 200)}ms` }}
+                    className="card-interactive animate-stagger w-full text-left rounded-2xl bg-[#141417] hover:bg-[#19191F] border border-white/[0.08] p-3.5 flex items-center gap-3.5"
+                  >
+                    <SafeImage
+                      src={conv.workerPhotoUrl}
+                      alt={conv.workerName}
+                      initials={getInitials(conv.workerName)}
+                      className="h-12 w-12 rounded-xl object-cover shrink-0 border border-white/[0.1]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-display text-sm font-bold text-white truncate">
+                          {conv.workerName}
+                        </p>
+                        <span className="text-[10px] text-zinc-500 shrink-0 tabular-nums">
+                          {formatShortMessageTime(conv.lastMessageAt)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#E5B869] font-medium truncate">
+                        {catMeta.badgeLabel} ·{' '}
+                        <span className="font-mono text-zinc-400">{conv.workerCode}</span>
+                      </p>
+                      <p className="text-xs text-zinc-400 truncate mt-1">
+                        {sentByMe ? 'You: ' : ''}
+                        {conv.lastMessageText}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: CUSTOMER PROFILE */}
       {activeTab === 'profile' && (
         <div className="px-5 pt-5 pb-8 space-y-5 animate-fade-up">
           <div className="rounded-2xl bg-[#141417] border border-white/[0.08] p-5 flex items-center gap-4">
@@ -1009,6 +1363,12 @@ export function CustomerApp({
             <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">
               <span className="text-zinc-500">Mobile Number</span>
               <span className="font-mono text-zinc-100 tabular-nums">{customer.phone}</span>
+            </div>
+            <div className="pt-3 border-t border-white/[0.06] flex items-start justify-between gap-3">
+              <span className="text-zinc-500 shrink-0">Street Address</span>
+              <span className="text-zinc-100 font-medium text-right">
+                {customer.address || 'Not provided'}
+              </span>
             </div>
             <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">
               <span className="text-zinc-500">District</span>

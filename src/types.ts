@@ -6,47 +6,60 @@ export type ServiceCategory =
   | 'plumbers'
   | 'ac_appliance'
   | 'carpenters_masons'
+  | 'masons_tilers'
+  | 'painters'
+  | 'welders_metal'
+  | 'aluminum_glass'
+  | 'roofing_ceiling'
+  | 'mechanics_auto'
+  | 'cctv_security'
+  | 'solar_power'
+  | 'it_computer'
   | 'home_cleaning'
   | 'gardening_outdoor'
+  | 'pest_control'
+  | 'movers_delivery'
+  | 'cooks_catering'
+  | 'caregivers_nannies'
+  | 'tutors_education'
+  | 'beauty_grooming'
+  | 'tailors_laundry'
+  | 'photography_events'
   | 'other_technicians';
 
 export type CategoryFilter = 'all' | ServiceCategory;
 
 export type SriLankaDistrict =
+  | 'Ampara'
+  | 'Anuradhapura'
+  | 'Badulla'
+  | 'Batticaloa'
   | 'Colombo'
-  | 'Gampaha'
-  | 'Kalutara'
-  | 'Kandy'
-  | 'Matale'
-  | 'Nuwara Eliya'
   | 'Galle'
-  | 'Matara'
+  | 'Gampaha'
   | 'Hambantota'
   | 'Jaffna'
-  | 'Kilinochchi'
-  | 'Mannar'
-  | 'Vavuniya'
-  | 'Mullaitivu'
-  | 'Batticaloa'
-  | 'Ampara'
-  | 'Trincomalee'
-  | 'Kurunegala'
-  | 'Puttalam'
-  | 'Anuradhapura'
-  | 'Polonnaruwa'
-  | 'Badulla'
-  | 'Monaragala'
-  | 'Ratnapura'
-  | 'Kegalle';
-
-export type CityAreaFilter =
-  | 'All'
-  | 'Colombo'
-  | 'Nugegoda'
-  | 'Dehiwala'
+  | 'Kalutara'
   | 'Kandy'
-  | 'Galle'
-  | 'Negombo';
+  | 'Kegalle'
+  | 'Kilinochchi'
+  | 'Kurunegala'
+  | 'Mannar'
+  | 'Matale'
+  | 'Matara'
+  | 'Monaragala'
+  | 'Mullaitivu'
+  | 'Nuwara Eliya'
+  | 'Polonnaruwa'
+  | 'Puttalam'
+  | 'Ratnapura'
+  | 'Trincomalee'
+  | 'Vavuniya';
+
+export type DistrictFilter = 'All' | SriLankaDistrict;
+
+/** @deprecated Alias kept for backward compatibility */
+export type CityAreaFilter = DistrictFilter;
 
 export type VehicleCategory =
   | 'Sedan'
@@ -78,6 +91,7 @@ export interface CustomerAccount {
   name: string;
   phone: string;
   photoUrl: string;
+  address: string;
   district: SriLankaDistrict;
   city: string;
   postalCode: string;
@@ -86,9 +100,13 @@ export interface CustomerAccount {
 
 export interface WorkerAccount {
   id: string;
+  /** Unique public human-readable Worker ID (e.g. WLK-100101) */
+  workerCode: string;
   email?: string;
   name: string;
   phone?: string;
+  /** Private residential street address (readable only by Worker or Admin) */
+  address?: string;
   category: ServiceCategory;
   district: SriLankaDistrict;
   city: string;
@@ -122,6 +140,7 @@ export interface ServiceRequest {
   customerName: string;
   customerPhone: string;
   workerId: string;
+  workerCode: string;
   workerName: string;
   workerCategory: ServiceCategory;
   workerPhotoUrl: string;
@@ -136,5 +155,30 @@ export interface ServiceRequest {
   jobDescription?: string;
   note: string;
   status: RequestStatus;
+  createdAt: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerPhotoUrl: string;
+  workerId: string;
+  workerCode: string;
+  workerName: string;
+  workerCategory: ServiceCategory;
+  workerPhotoUrl: string;
+  lastMessageText: string;
+  lastMessageSenderId: string;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderRole: 'customer' | 'worker';
+  senderName: string;
+  text: string;
   createdAt: string;
 }

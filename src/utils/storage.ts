@@ -1,18 +1,19 @@
 import type { WorkerAccount } from '../types';
 
 export const ASSET_PATHS = {
-  heroWorkLK: new URL('../assets/image/hero_worklk_colombo_1797997185853.jpg', import.meta.url).href,
-  workerDriverKasun: new URL('../assets/image/worker_driver_kasun_1797997065206.jpg', import.meta.url).href,
-  workerElectricianChaminda: new URL('../assets/image/worker_electrician_chaminda_1797997066862.jpg', import.meta.url).href,
-  workerPlumberNimal: new URL('../assets/image/worker_plumber_nimal_1797997062385.jpg', import.meta.url).href,
-  workerAcTharindu: new URL('../assets/image/worker_ac_tharindu_1797997142377.jpg', import.meta.url).href,
-  workerCleanerDilani: new URL('../assets/image/worker_cleaner_dilani_1797997141329.jpg', import.meta.url).href,
-  workerGardenerSunil: new URL('../assets/image/worker_gardener_sunil_1797997140212.jpg', import.meta.url).href,
+  heroWorkLK: new URL('../assets/images/hero_worklk_colombo_1797997185853.jpg', import.meta.url).href,
+  workerDriverKasun: new URL('../assets/images/worker_driver_kasun_1797997065206.jpg', import.meta.url).href,
+  workerElectricianChaminda: new URL('../assets/images/worker_electrician_chaminda_1797997066862.jpg', import.meta.url).href,
+  workerPlumberNimal: new URL('../assets/images/worker_plumber_nimal_1797997062385.jpg', import.meta.url).href,
+  workerAcTharindu: new URL('../assets/images/worker_ac_tharindu_1797997142377.jpg', import.meta.url).href,
+  workerCleanerDilani: new URL('../assets/images/worker_cleaner_dilani_1797997141329.jpg', import.meta.url).href,
+  workerGardenerSunil: new URL('../assets/images/worker_gardener_sunil_1797997140212.jpg', import.meta.url).href,
 } as const;
 
 export interface SampleWorkerSeed extends WorkerAccount {
   email: string;
   phone: string;
+  address: string;
   postalCode: string;
   nicFrontUrl: string;
   nicBackUrl: string;
@@ -23,14 +24,16 @@ export interface SampleWorkerSeed extends WorkerAccount {
 
 /**
  * 6 realistic pre-populated Sri Lankan verified worker profiles across core service categories
- * so every major vertical feels alive immediately.
+ * with unique WorkLK Worker IDs and verified residential addresses.
  */
 export const SAMPLE_VERIFIED_WORKERS: SampleWorkerSeed[] = [
   {
     id: 'wrk-sample-driver',
+    workerCode: 'WLK-100101',
     name: 'Kasun Bandara',
     email: 'kasun.bandara@worklk.lk',
     phone: '071 884 2210',
+    address: 'No. 42/A, Galle Road, Colombo 03',
     category: 'drivers',
     district: 'Colombo',
     city: 'Colombo 03',
@@ -56,9 +59,11 @@ export const SAMPLE_VERIFIED_WORKERS: SampleWorkerSeed[] = [
   },
   {
     id: 'wrk-sample-electrician',
+    workerCode: 'WLK-100102',
     name: 'Chaminda Perera',
     email: 'chaminda.p@worklk.lk',
     phone: '077 412 8830',
+    address: 'No. 18, High Level Road, Nugegoda',
     category: 'electricians',
     district: 'Colombo',
     city: 'Nugegoda',
@@ -84,9 +89,11 @@ export const SAMPLE_VERIFIED_WORKERS: SampleWorkerSeed[] = [
   },
   {
     id: 'wrk-sample-plumber',
+    workerCode: 'WLK-100103',
     name: 'Nimal Rathnayake',
     email: 'nimal.r@worklk.lk',
     phone: '076 520 1945',
+    address: 'No. 76/3, Hill Street, Dehiwala',
     category: 'plumbers',
     district: 'Colombo',
     city: 'Dehiwala',
@@ -112,9 +119,11 @@ export const SAMPLE_VERIFIED_WORKERS: SampleWorkerSeed[] = [
   },
   {
     id: 'wrk-sample-ac',
+    workerCode: 'WLK-100104',
     name: 'Tharindu Silva',
     email: 'tharindu.ac@worklk.lk',
     phone: '077 690 3314',
+    address: 'No. 114, Chilaw Road, Negombo',
     category: 'ac_appliance',
     district: 'Gampaha',
     city: 'Negombo',
@@ -140,9 +149,11 @@ export const SAMPLE_VERIFIED_WORKERS: SampleWorkerSeed[] = [
   },
   {
     id: 'wrk-sample-cleaner',
+    workerCode: 'WLK-100105',
     name: 'Dilani Jayasinghe',
     email: 'dilani.j@worklk.lk',
     phone: '071 334 9021',
+    address: 'No. 29, Peradeniya Road, Kandy',
     category: 'home_cleaning',
     district: 'Kandy',
     city: 'Kandy',
@@ -168,9 +179,11 @@ export const SAMPLE_VERIFIED_WORKERS: SampleWorkerSeed[] = [
   },
   {
     id: 'wrk-sample-gardener',
+    workerCode: 'WLK-100106',
     name: 'Sunil Wijesinghe',
     email: 'sunil.w@worklk.lk',
     phone: '077 815 4490',
+    address: 'No. 54, Wakwella Road, Galle',
     category: 'gardening_outdoor',
     district: 'Galle',
     city: 'Galle',

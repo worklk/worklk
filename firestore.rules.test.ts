@@ -20,12 +20,15 @@ test('Dirty Dozen security gates are enforced in WorkLK firestore.rules', () => 
   // 3: Shadow field rejection via hasOnly + affectedKeys().hasOnly()
   assert.match(rulesText, /data\.keys\(\)\.hasOnly\(/);
   assert.match(rulesText, /incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(/);
-  // 4: Worker self-approval blocked
+  // 4: Worker self-approval & workerCode tampering blocked
   assert.match(rulesText, /incoming\(\)\.verificationStatus == 'pending'/);
   assert.match(rulesText, /incoming\(\)\.verificationStatus == existing\(\)\.verificationStatus/);
-  // 5: Split-collection PII isolation (NIC, License, Certificate)
+  assert.match(rulesText, /isValidWorkerCode/);
+  assert.match(rulesText, /incoming\(\)\.workerCode == existing\(\)\.workerCode/);
+  // 5: Split-collection PII isolation (Address, NIC, License, Certificate)
   assert.match(rulesText, /match \/private\/\{docId\}/);
   assert.match(rulesText, /docId == 'verification'/);
+  assert.match(rulesText, /'address' in incoming\(\)/);
   assert.match(rulesText, /nicFrontImage/);
   assert.match(rulesText, /nicBackImage/);
   // 6: Secure list queries (no blanket allow list: if isSignedIn())
@@ -34,6 +37,12 @@ test('Dirty Dozen security gates are enforced in WorkLK firestore.rules', () => 
   // 7: Global consistency & atomicity
   assert.match(rulesText, /existsAfter\(\/databases\/\$\(database\)\/documents\/workers\/\$\(workerId\)\)/);
   assert.match(rulesText, /get\(\/databases\/\$\(database\)\/documents\/workers\/\$\(incoming\(\)\.workerId\)\)\.data\.verificationStatus == 'approved'/);
+  // 8: In-app chat Master Gate & message immutability
+  assert.match(rulesText, /match \/conversations\/\{conversationId\}/);
+  assert.match(rulesText, /match \/messages\/\{messageId\}/);
+  assert.match(rulesText, /isConversationParticipant\(conversationId\)/);
+  assert.match(rulesText, /incoming\(\)\.senderId == request\.auth\.uid/);
+  assert.match(rulesText, /allow update: if false;/);
   // 9: Terminal state locking on serviceRequests
   assert.match(rulesText, /existing\(\)\.status == 'pending'/);
   // 10 & 11: ID validation & strict request.time timestamps
@@ -46,7 +55,7 @@ test('Dirty Dozen security gates are enforced in WorkLK firestore.rules', () => 
   assert.match(rulesText, /data\.termsAccepted == true/);
 });
 
-test('All blueprint collections have explicit match blocks in firestore.rules', () => {
+test('All blueprint collections and 25 service categories are synchronized in firestore.rules', () => {
   const collectionNames = Object.keys(blueprint.firestore).map((p) => p.split('/')[1]);
   const uniqueTopLevel = Array.from(new Set(collectionNames));
   for (const col of uniqueTopLevel) {
@@ -54,5 +63,10 @@ test('All blueprint collections have explicit match blocks in firestore.rules', 
       rulesText.includes(`match /${col}/`),
       `Missing match block for blueprint collection /${col}`,
     );
+  }
+  const categories: string[] = blueprint.entities.WorkerListing.properties.category.enum;
+  assert.equal(categories.length, 25);
+  for (const cat of categories) {
+    assert.ok(rulesText.includes(`'${cat}'`), `Missing category '${cat}' in firestore.rules`);
   }
 });
