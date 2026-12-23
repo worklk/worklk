@@ -1,0 +1,432 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private WorkLK user account tied to a verified Google Sign-In UID (Customer or Worker).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "worker"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 24
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "postalCode": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{5}$"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "termsAccepted": {
+          "type": "boolean",
+          "description": "Mandatory acceptance of WorkLK trilingual Terms of Use & Limitation of Liability."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "role",
+        "name",
+        "email",
+        "phone",
+        "district",
+        "city",
+        "postalCode",
+        "photoUrl",
+        "termsAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkerListing": {
+      "title": "WorkerListing",
+      "description": "Publicly discoverable multi-service worker listing (strictly excludes PII such as phone, email, postal code, NIC, license, and certificate photos).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "drivers",
+            "electricians",
+            "plumbers",
+            "ac_appliance",
+            "carpenters_masons",
+            "home_cleaning",
+            "gardening_outdoor",
+            "other_technicians"
+          ]
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "transmissions": {
+          "type": "array",
+          "description": "0 to 2 items: Auto and/or Manual (required for drivers)"
+        },
+        "vehicleTypes": {
+          "type": "array",
+          "description": "0 to 7 Sri Lankan vehicle categories (used for drivers)"
+        },
+        "experienceYears": {
+          "type": "number"
+        },
+        "rateLkr": {
+          "type": "number"
+        },
+        "rateUnit": {
+          "type": "string",
+          "enum": ["visit", "day", "hour"]
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 360
+        },
+        "languages": {
+          "type": "array",
+          "description": "1 to 3 spoken languages"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
+        },
+        "availableNow": {
+          "type": "boolean"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "photoUrl",
+        "category",
+        "district",
+        "city",
+        "transmissions",
+        "vehicleTypes",
+        "experienceYears",
+        "rateLkr",
+        "rateUnit",
+        "bio",
+        "languages",
+        "rating",
+        "reviewCount",
+        "availableNow",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkerPrivateVerification": {
+      "title": "WorkerPrivateVerification",
+      "description": "Isolated PII & Sri Lankan NIC, Driving License (for Drivers), and optional Work Certificate verification document readable only by the worker or Admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 24
+        },
+        "postalCode": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{5}$"
+        },
+        "nicFrontImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000
+        },
+        "nicBackImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000
+        },
+        "licenseFrontImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000
+        },
+        "licenseBackImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000
+        },
+        "certificateImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "phone",
+        "postalCode",
+        "nicFrontImage",
+        "nicBackImage",
+        "licenseFrontImage",
+        "licenseBackImage",
+        "certificateImage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Private service request connecting a Customer with an approved Worker. Worker phone is revealed only upon acceptance.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 24
+        },
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "workerCategory": {
+          "type": "string",
+          "enum": [
+            "drivers",
+            "electricians",
+            "plumbers",
+            "ac_appliance",
+            "carpenters_masons",
+            "home_cleaning",
+            "gardening_outdoor",
+            "other_technicians"
+          ]
+        },
+        "workerPhotoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "workerCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "workerPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 16
+        },
+        "time": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "locationArea": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "transmission": {
+          "type": "string",
+          "enum": ["", "Auto", "Manual"]
+        },
+        "jobDescription": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "workerId",
+        "workerName",
+        "workerCategory",
+        "workerPhotoUrl",
+        "workerCity",
+        "workerPhone",
+        "date",
+        "time",
+        "locationArea",
+        "transmission",
+        "jobDescription",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Allowlisted administrator UID record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private Google-authenticated user profile (Customer or Worker) containing PII."
+    },
+    "/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/WorkerListing" },
+      "description": "Public verified multi-service worker listing (excludes phone, email, postal code, NIC, license, and certificate photos)."
+    },
+    "/workers/{workerId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/WorkerPrivateVerification" },
+      "description": "Worker PII and NIC / Driving License / Work Certificate photos, accessible only to the worker and Admin."
+    },
+    "/serviceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Private service requests between a Customer and an approved Worker."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role registry."
+    }
+  }
+}

@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'rmcreation32@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStringInRange(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidServiceCategory(cat) {
+      return cat in [
+        'drivers',
+        'electricians',
+        'plumbers',
+        'ac_appliance',
+        'carpenters_masons',
+        'home_cleaning',
+        'gardening_outdoor',
+        'other_technicians'
+      ];
+    }
+
+    function isSampleWorkerId(workerId) {
+      return workerId in [
+        'wrk-sample-driver',
+        'wrk-sample-electrician',
+        'wrk-sample-plumber',
+        'wrk-sample-ac',
+        'wrk-sample-cleaner',
+        'wrk-sample-gardener'
+      ];
+    }
+
+    // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'role', 'name', 'email', 'phone',
+          'district', 'city', 'postalCode', 'photoUrl', 'termsAccepted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'role', 'name', 'email', 'phone',
+          'district', 'city', 'postalCode', 'photoUrl', 'termsAccepted', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.role in ['customer', 'worker'] &&
+        isStringInRange(data.name, 2, 80) &&
+        isStringInRange(data.email, 5, 160) &&
+        isStringInRange(data.phone, 9, 24) &&
+        isStringInRange(data.district, 2, 40) &&
+        isStringInRange(data.city, 2, 60) &&
+        isStringInRange(data.postalCode, 5, 5) &&
+        data.postalCode.matches('^[0-9]{5}$') &&
+        isStringInRange(data.photoUrl, 0, 2048) &&
+        data.termsAccepted == true &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerListing(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'photoUrl', 'category', 'district', 'city',
+          'transmissions', 'vehicleTypes', 'experienceYears',
+          'rateLkr', 'rateUnit', 'bio', 'languages',
+          'rating', 'reviewCount', 'availableNow', 'verificationStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'photoUrl', 'category', 'district', 'city',
+          'transmissions', 'vehicleTypes', 'experienceYears',
+          'rateLkr', 'rateUnit', 'bio', 'languages',
+          'rating', 'reviewCount', 'availableNow', 'verificationStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isStringInRange(data.name, 2, 80) &&
+        isStringInRange(data.photoUrl, 0, 2048) &&
+        isValidServiceCategory(data.category) &&
+        isStringInRange(data.district, 2, 40) &&
+        isStringInRange(data.city, 2, 60) &&
+        data.transmissions is list &&
+        data.transmissions.size() <= 2 &&
+        data.transmissions.hasOnly(['Auto', 'Manual']) &&
+        (data.category != 'drivers' || data.transmissions.size() >= 1) &&
+        data.vehicleTypes is list &&
+        data.vehicleTypes.size() <= 7 &&
+        data.vehicleTypes.hasOnly(['Sedan', 'SUV', 'Hybrid', 'Van / KDH', 'Double Cab', 'Luxury Car', 'Mini Bus']) &&
+        data.experienceYears is number &&
+        data.experienceYears >= 1 &&
+        data.experienceYears <= 50 &&
+        data.rateLkr is number &&
+        data.rateLkr >= 200 &&
+        data.rateLkr <= 100000 &&
+        data.rateUnit in ['visit', 'day', 'hour'] &&
+        isStringInRange(data.bio, 5, 360) &&
+        data.languages is list &&
+        data.languages.size() >= 1 &&
+        data.languages.size() <= 3 &&
+        data.languages.hasOnly(['Sinhala', 'English', 'Tamil']) &&
+        data.rating is number &&
+        data.rating >= 0 &&
+        data.rating <= 5 &&
+        data.reviewCount is number &&
+        data.reviewCount >= 0 &&
+        data.reviewCount <= 100000 &&
+        data.availableNow is bool &&
+        data.verificationStatus in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerPrivate(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'phone', 'postalCode',
+          'nicFrontImage', 'nicBackImage',
+          'licenseFrontImage', 'licenseBackImage', 'certificateImage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'phone', 'postalCode',
+          'nicFrontImage', 'nicBackImage',
+          'licenseFrontImage', 'licenseBackImage', 'certificateImage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isStringInRange(data.email, 5, 160) &&
+        isStringInRange(data.phone, 9, 24) &&
+        isStringInRange(data.postalCode, 5, 5) &&
+        data.postalCode.matches('^[0-9]{5}$') &&
+        isStringInRange(data.nicFrontImage, 1, 250000) &&
+        isStringInRange(data.nicBackImage, 1, 250000) &&
+        isStringInRange(data.licenseFrontImage, 0, 250000) &&
+        isStringInRange(data.licenseBackImage, 0, 250000) &&
+        isStringInRange(data.certificateImage, 0, 250000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll([
+          'customerId', 'customerName', 'customerPhone',
+          'workerId', 'workerName', 'workerCategory', 'workerPhotoUrl', 'workerCity', 'workerPhone',
+          'date', 'time', 'locationArea', 'transmission', 'jobDescription', 'note',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerId', 'customerName', 'customerPhone',
+          'workerId', 'workerName', 'workerCategory', 'workerPhotoUrl', 'workerCity', 'workerPhone',
+          'date', 'time', 'locationArea', 'transmission', 'jobDescription', 'note',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.customerId) &&
+        isStringInRange(data.customerName, 2, 80) &&
+        isStringInRange(data.customerPhone, 9, 24) &&
+        isValidId(data.workerId) &&
+        isStringInRange(data.workerName, 2, 80) &&
+        isValidServiceCategory(data.workerCategory) &&
+        isStringInRange(data.workerPhotoUrl, 0, 2048) &&
+        isStringInRange(data.workerCity, 2, 60) &&
+        isStringInRange(data.workerPhone, 0, 24) &&
+        isStringInRange(data.date, 8, 16) &&
+        isStringInRange(data.time, 4, 10) &&
+        isStringInRange(data.locationArea, 2, 120) &&
+        data.transmission in ['', 'Auto', 'Manual'] &&
+        isStringInRange(data.jobDescription, 0, 280) &&
+        isStringInRange(data.note, 0, 280) &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection: /users/{userId} (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().termsAccepted == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'phone', 'district', 'city', 'postalCode', 'photoUrl', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 5. Collection: /workers/{workerId} (Public Service Worker Listing, Zero PII)
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && (
+        (isSignedIn() && existing().verificationStatus == 'approved') ||
+        isOwner(workerId) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.verificationStatus == 'approved' ||
+        resource.data.uid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(workerId) &&
+        isValidWorkerListing(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (
+            workerId == request.auth.uid &&
+            incoming().uid == request.auth.uid &&
+            incoming().verificationStatus == 'pending' &&
+            incoming().rating == 5.0 &&
+            incoming().reviewCount == 0
+          ) ||
+          (
+            isAdmin() &&
+            incoming().uid == workerId
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(workerId) &&
+        isValidWorkerListing(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin approves or rejects worker verification
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'verificationStatus', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Worker updates own listing and availability (cannot self-approve or alter ratings)
+          (
+            isOwner(workerId) &&
+            incoming().verificationStatus == existing().verificationStatus &&
+            incoming().rating == existing().rating &&
+            incoming().reviewCount == existing().reviewCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'photoUrl', 'district', 'city', 'transmissions',
+              'vehicleTypes', 'experienceYears', 'rateLkr', 'rateUnit',
+              'bio', 'languages', 'availableNow', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(workerId) && isAdmin();
+
+      // 6. Subcollection: /workers/{workerId}/private/{docId} (Master Gate + Isolated PII)
+      match /private/{docId} {
+        allow get: if isValidId(workerId) &&
+          docId == 'verification' &&
+          (isOwner(workerId) || isAdmin()) &&
+          exists(/databases/$(database)/documents/workers/$(workerId));
+
+        allow list: if isAdmin();
+
+        allow create: if isVerifiedUser() &&
+          isValidId(workerId) &&
+          docId == 'verification' &&
+          isValidWorkerPrivate(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/workers/$(workerId)) && (
+            (
+              workerId == request.auth.uid &&
+              incoming().uid == request.auth.uid &&
+              incoming().email == request.auth.token.email
+            ) ||
+            (
+              isAdmin() &&
+              incoming().uid == workerId
+            )
+          );
+
+        allow update: if isVerifiedUser() &&
+          isValidId(workerId) &&
+          docId == 'verification' &&
+          isValidWorkerPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workers/$(workerId)) && (
+            isAdmin() ||
+            (
+              isOwner(workerId) &&
+              incoming().email == existing().email &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'phone', 'postalCode', 'nicFrontImage', 'nicBackImage',
+                'licenseFrontImage', 'licenseBackImage', 'certificateImage', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(workerId) && docId == 'verification' && isAdmin();
+      }
+    }
+
+    // 7. Collection: /serviceRequests/{requestId} (Private Customer <-> Worker Connections)
+    match /serviceRequests/{requestId} {
+      allow get: if isSignedIn() &&
+        isValidId(requestId) && (
+          existing().customerId == request.auth.uid ||
+          existing().workerId == request.auth.uid ||
+          isAdmin()
+        );
+
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidServiceRequest(incoming()) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().workerId != request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().workerPhone == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['customer', 'owner'] &&
+        (
+          isSampleWorkerId(incoming().workerId) ||
+          (
+            exists(/databases/$(database)/documents/workers/$(incoming().workerId)) &&
+            get(/databases/$(database)/documents/workers/$(incoming().workerId)).data.verificationStatus == 'approved'
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidServiceRequest(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().workerId == existing().workerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Worker accepts or declines a pending request (Terminal State Locking)
+          (
+            existing().status == 'pending' &&
+            existing().workerId == request.auth.uid &&
+            incoming().status in ['accepted', 'declined'] &&
+            (
+              (incoming().status == 'accepted' && incoming().workerPhone.size() >= 9) ||
+              (incoming().status == 'declined' && incoming().workerPhone == '')
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'workerPhone', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // 8. Collection: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+  }
+}

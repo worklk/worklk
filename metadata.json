@@ -1,0 +1,6 @@
+{
+  "name": "DriveLK",
+  "description": "On-Demand Verified Driver Hiring Web App for Car Owners in Sri Lanka (LKR).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
