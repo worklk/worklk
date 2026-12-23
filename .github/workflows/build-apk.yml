@@ -34,9 +34,13 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
           cat <<EOF > capacitor.config.json
           {
-            "appId": "com.worklk.app",
+            "appId": "com.worklk.mobile",
             "appName": "WorkLK",
-            "webDir": "dist"
+            "webDir": "dist",
+            "server": {
+              "url": "https://worklk.pages.dev",
+              "cleartext": true
+            }
           }
           EOF
           npx cap add android
