@@ -73,11 +73,42 @@ jobs:
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Print APK Signing Fingerprints for Firebase Console
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           APK_PATH="${{ steps.build_apk.outputs.apk_path }}"
-          CERT_INFO=$(keytool -printcert -jarfile "$APK_PATH")
-          SHA1=$(echo "$CERT_INFO" | grep -m1 "SHA1:" | awk '{print $2}')
-          SHA256=$(echo "$CERT_INFO" | grep -m1 "SHA256:" | awk '{print $2}')
+          SHA1=""
+          SHA256=""
+
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(ls -1 "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            CERT_INFO=$("$APKSIGNER" verify --print-certs "$APK_PATH" 2>&1 || true)
+            echo "$CERT_INFO"
+            RAW_SHA1=$(echo "$CERT_INFO" | grep -m1 "SHA-1 digest:" | awk '{print $NF}' | tr -d '\r')
+            RAW_SHA256=$(echo "$CERT_INFO" | grep -m1 "SHA-256 digest:" | awk '{print $NF}' | tr -d '\r')
+            if [ -n "$RAW_SHA1" ]; then
+              SHA1=$(echo "$RAW_SHA1" | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')
+            fi
+            if [ -n "$RAW_SHA256" ]; then
+              SHA256=$(echo "$RAW_SHA256" | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')
+            fi
+          fi
+
+          if [ -z "$SHA1" ]; then
+            if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -f "android/worklk-release.keystore" ]; then
+              KS_INFO=$(keytool -list -v -keystore "android/worklk-release.keystore" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>&1 || true)
+            elif [ -f "$HOME/.android/debug.keystore" ]; then
+              KS_INFO=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android 2>&1 || true)
+            else
+              KS_INFO=""
+            fi
+            SHA1=$(echo "$KS_INFO" | grep -m1 "SHA1:" | awk '{print $2}' | tr -d '\r')
+            SHA256=$(echo "$KS_INFO" | grep -m1 "SHA256:" | awk '{print $2}' | tr -d '\r')
+          fi
 
           echo "Package Name: com.worklk.mobile"
           echo "APK Path: $APK_PATH"
