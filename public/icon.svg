@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#221C12" />
+      <stop offset="55%" stop-color="#111115" />
+      <stop offset="100%" stop-color="#09090B" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6D799" />
+      <stop offset="50%" stop-color="#E5B869" />
+      <stop offset="100%" stop-color="#B98434" />
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1B1916" />
+      <stop offset="100%" stop-color="#0E0E11" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgGlow)" />
+  <rect x="28" y="28" width="456" height="456" rx="108" fill="none" stroke="url(#goldGrad)" stroke-opacity="0.22" stroke-width="4" />
+  <!-- Shield Emblem -->
+  <path
+    d="M256 96 L382 146 V248 C382 332 328 396 256 422 C184 396 130 332 130 248 V146 Z"
+    fill="url(#shieldFill)"
+    stroke="url(#goldGrad)"
+    stroke-width="16"
+    stroke-linejoin="round"
+  />
+  <!-- Inner Shield Accent -->
+  <path
+    d="M256 124 L356 164 V246 C356 314 313 367 256 390 C199 367 156 314 156 246 V164 Z"
+    fill="none"
+    stroke="url(#goldGrad)"
+    stroke-opacity="0.28"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+  <!-- Verified Checkmark -->
+  <path
+    d="M204 256 L242 294 L314 214"
+    fill="none"
+    stroke="url(#goldGrad)"
+    stroke-width="22"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
